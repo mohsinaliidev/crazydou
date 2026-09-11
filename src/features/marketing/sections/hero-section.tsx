@@ -1,0 +1,72 @@
+import Link from "next/link";
+import { ArrowRight, Compass } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { AgentRouterGraphic } from "@/features/marketing/graphics/agent-router-graphic";
+import { CrazydouPrompt } from "@/features/marketing/components/crazydou-prompt";
+
+export function HeroSection() {
+  return (
+    <section className="relative overflow-hidden bg-[#07060b] pb-20 pt-16 sm:pb-28 sm:pt-20">
+      {/* Background: radial glow + faint grid, no heavy effects */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            "radial-gradient(60% 50% at 50% 0%, rgba(124,58,237,0.22), transparent 70%), radial-gradient(40% 40% at 85% 15%, rgba(56,189,248,0.12), transparent 70%)",
+        }}
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.15]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.4) 1px, transparent 1px)",
+          backgroundSize: "56px 56px",
+          maskImage: "radial-gradient(60% 60% at 50% 20%, black, transparent)",
+        }}
+        aria-hidden="true"
+      />
+
+      <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6">
+        <div className="mx-auto mb-5 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/60">
+          <Compass className="size-3" /> AI Work Operating System
+        </div>
+        <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-6xl">
+          AI work you can see,
+          <br />
+          control and <span className="bg-gradient-to-r from-accent-purple via-accent-blue to-accent-cyan bg-clip-text text-transparent">automate</span>.
+        </h1>
+        <p className="mx-auto mt-4 max-w-xl text-sm text-white/50 sm:text-base">
+          Crazydou combines AI agents, visual automation, and real connectors — for SEO, marketing,
+          development, China platforms, and media — into one operating system for AI-powered work.
+        </p>
+
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
+          <Button
+            size="lg"
+            className="gap-1.5 bg-gradient-to-r from-accent-purple to-accent-blue px-5 text-white transition-transform duration-[var(--duration-fast)] hover:-translate-y-0.5 hover:opacity-95"
+            nativeButton={false}
+            render={<Link href="/dashboard" />}
+          >
+            Start Building <ArrowRight className="size-4" />
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            className="border-white/15 bg-white/[0.02] text-white hover:bg-white/10"
+            nativeButton={false}
+            render={<Link href="/automations" />}
+          >
+            Explore Platform
+          </Button>
+        </div>
+
+        <CrazydouPrompt className="mt-10" />
+      </div>
+
+      <div className="relative mx-auto mt-16 max-w-3xl px-4 sm:px-6">
+        <AgentRouterGraphic />
+      </div>
+    </section>
+  );
+}

@@ -1,69 +1,79 @@
-import Image from "next/image";
+import { AgentBento } from "@/features/marketing/sections/agent-bento";
+import { ApprovalSection } from "@/features/marketing/sections/approval-section";
+import { CapabilityStrip } from "@/features/marketing/sections/capability-strip";
+import { CollaborationSection } from "@/features/marketing/sections/collaboration-section";
+import { DeploymentSection } from "@/features/marketing/sections/deployment-section";
+import { FinalCta } from "@/features/marketing/sections/final-cta";
+import { HeroSection } from "@/features/marketing/sections/hero-section";
+import { IntegrationMarquee } from "@/features/marketing/sections/integration-marquee";
+import { MarketingFooter } from "@/features/marketing/sections/marketing-footer";
+import { MarketingHeader } from "@/features/marketing/sections/marketing-header";
+import { StudioShowcase } from "@/features/marketing/sections/studio-showcase";
+import { TemplateRail } from "@/features/marketing/sections/template-rail";
+import { UseCaseSelectorLight } from "@/features/marketing/sections/use-case-selector-light";
+import { WorkflowShowcase } from "@/features/marketing/sections/workflow-showcase";
+import { DeveloperPreviewVisual } from "@/features/marketing/graphics/developer-preview";
+import { MarketingPreviewVisual } from "@/features/marketing/graphics/marketing-preview";
+import { SeoPreviewVisual } from "@/features/marketing/graphics/seo-preview";
 
-export default function Home() {
+const ORGANIZATION_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Crazydou",
+  description: "AI Work Operating System — automate, build, and operate with AI.",
+  url: "https://crazydou.com",
+};
+
+export default function MarketingHome() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="flex min-h-full flex-col bg-[#07060b]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }}
+      />
+      <MarketingHeader />
+      <main>
+        <HeroSection />
+        <CapabilityStrip />
+        <WorkflowShowcase />
+        <IntegrationMarquee />
+        <AgentBento />
+        <DeploymentSection />
+        <UseCaseSelectorLight />
+        <StudioShowcase
+          tone="light"
+          eyebrow="SEO Studio"
+          heading="Turn SEO research into a repeatable system."
+          description="Research keywords, brief content, generate drafts, and publish — with a real agent doing the work and a human approving it."
+          cta="Explore SEO Studio"
+          ctaHref="/seo"
+          visual={<SeoPreviewVisual />}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        <StudioShowcase
+          tone="light"
+          reverse
+          eyebrow="Marketing Studio"
+          heading="From campaign idea to live creative."
+          description="Draft audiences and creative, route for approval, and launch — with every step visible before spend happens."
+          cta="Explore Marketing Studio"
+          ctaHref="/marketing"
+          visual={<MarketingPreviewVisual />}
+        />
+        <StudioShowcase
+          tone="dark"
+          eyebrow="Developer Studio"
+          heading={"Code when you need it.\nAgents when you don't."}
+          description="A developer agent implements a scoped task, runs tests, and opens a pull request for human review — on your repository, your branch."
+          cta="Explore Developer Studio"
+          ctaHref="/developer"
+          visual={<DeveloperPreviewVisual />}
+        />
+        <ApprovalSection />
+        <CollaborationSection />
+        <TemplateRail />
+        <FinalCta />
       </main>
+      <MarketingFooter />
     </div>
   );
 }
