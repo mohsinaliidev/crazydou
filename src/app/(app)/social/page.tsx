@@ -1,13 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoonPage } from "@/components/shared/coming-soon";
+import { MarketingWorkbench } from "@/features/marketing/components/marketing-workbench";
 
 export const metadata: Metadata = { title: "Social Studio" };
 
 export default function SocialStudioPage() {
-  return (
-    <ComingSoonPage
-      title="Social Studio"
-      description="Content calendar, accounts, inbox, and analytics across Instagram, LinkedIn, X, and YouTube."
-    />
-  );
+  return <MarketingWorkbench view="social" />;
 }

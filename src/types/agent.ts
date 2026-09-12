@@ -7,6 +7,7 @@ export interface Agent {
   description: string;
   primaryModel: string;
   fallbackModel?: string;
+  temperature: number;
   systemInstructions: string;
   tools: string[];
   knowledge: string[];

@@ -53,3 +53,52 @@ export function useComposeFlow() {
     mutationFn: (prompt: string) => api.composeFlow(prompt),
   });
 }
+
+export function useDuplicateWorkflow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.duplicateWorkflow(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.workflows });
+    },
+  });
+}
+
+export function useArchiveWorkflow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.archiveWorkflow(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.workflows });
+    },
+  });
+}
+
+export function useDeleteWorkflow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deleteWorkflow(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.workflows });
+    },
+  });
+}
+
+export function useWorkflowVersions(id: string) {
+  return useQuery({
+    queryKey: queryKeys.workflowVersions(id),
+    queryFn: () => api.listWorkflowVersions(id),
+    enabled: Boolean(id),
+  });
+}
+
+export function useRestoreWorkflowVersion(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (version: number) => api.restoreWorkflowVersion(id, version),
+    onSuccess: (workflow) => {
+      queryClient.setQueryData(queryKeys.workflow(workflow.id), workflow);
+      queryClient.invalidateQueries({ queryKey: queryKeys.workflowVersions(id) });
+    },
+  });
+}

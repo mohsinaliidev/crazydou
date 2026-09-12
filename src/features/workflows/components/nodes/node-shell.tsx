@@ -5,7 +5,7 @@ import { renderIcon } from "@/lib/icon-registry";
 import { cn } from "@/lib/utils";
 import type { ExecutionStatus, NodeAccent } from "@/types";
 
-const ACCENT_CLASSES: Record<NodeAccent, string> = {
+export const ACCENT_CLASSES: Record<NodeAccent, string> = {
   neutral: "bg-muted text-muted-foreground",
   purple: "bg-accent-purple/15 text-accent-purple",
   indigo: "bg-accent-indigo/15 text-accent-indigo",
@@ -40,6 +40,8 @@ export function NodeShell({
       className={cn(
         "relative min-w-44 rounded-lg border bg-surface-raised text-sm shadow-sm transition-colors duration-[var(--duration-fast)]",
         selected ? "border-accent-purple ring-2 ring-accent-purple/25" : "border-border",
+        status === "running" && "border-accent-blue/60 shadow-[0_0_0_3px_rgba(56,132,255,0.15)] animate-pulse",
+        status === "success" && "border-success/50",
         className,
       )}
     >

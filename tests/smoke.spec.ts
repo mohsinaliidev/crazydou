@@ -1,10 +1,38 @@
 import { test, expect } from "@playwright/test";
 
+test.describe("Public marketing homepage", () => {
+  test("loads with no console errors and the hero/GSAP intro renders", async ({ page }) => {
+    const consoleErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("pageerror", (err) => consoleErrors.push(err.message));
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("AI work you can see");
+    await expect(page.getByText("automate", { exact: true })).toBeVisible();
+    // The hero content should be visible post-intro, not stuck at its
+    // GSAP .from() starting opacity:0 (would indicate the timeline threw).
+    await expect(page.locator(".hero-cta")).toHaveCSS("opacity", "1");
+    await expect(page.getByText("Developer Studio", { exact: true })).toBeVisible();
+
+    expect(consoleErrors, `Console/page errors on homepage: ${consoleErrors.join("\n")}`).toEqual([]);
+  });
+
+  test("stacked studio showcase does not hide the section after it", async ({ page }) => {
+    await page.goto("/");
+    await page.getByText("Developer Studio", { exact: true }).scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 1200);
+    await expect(page.getByText("AI handles the repetitive steps")).toBeVisible();
+  });
+});
+
 test.describe("Core navigation", () => {
   test("dashboard loads", async ({ page }) => {
     await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { name: "Crazydou Workspace" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Abdullah");
     await expect(page.getByText("What do you want Crazydou to do?")).toBeVisible();
+    await expect(page.getByText("Active automations")).toBeVisible();
   });
 
   test("sidebar navigation works", async ({ page, isMobile }) => {
@@ -45,21 +73,30 @@ test.describe("Automations & workflow editor", () => {
     await expect(page.getByText("Start your automation")).toBeVisible();
   });
 
-  test("existing workflow renders its canvas with nodes", async ({ page }) => {
+  test("existing workflow renders its canvas with nodes", async ({ page, isMobile }) => {
     await page.goto("/automations/wf-seo-content-engine");
-    await expect(page.getByTestId("rf__node-keywords").getByText("Keyword Research")).toBeVisible();
+    if (isMobile) {
+      // Mobile gets a step list instead of the React Flow canvas — see
+      // MobileWorkflowView (no drag/zoom canvas on a touch-sized viewport).
+      await expect(page.getByText("Keyword Research", { exact: true })).toBeVisible();
+    } else {
+      await expect(page.getByTestId("rf__node-keywords").getByText("Keyword Research")).toBeVisible();
+    }
     await expect(page.getByText("SEO Strategist").first()).toBeVisible();
   });
 
   test("selecting a node opens the inspector", async ({ page, isMobile }) => {
-    test.skip(isMobile, "No mobile-adapted workflow editor yet — tracked as a Phase 3 gap.");
     await page.goto("/automations/wf-seo-content-engine");
-    await page.getByTestId("rf__node-keywords").click();
+    if (isMobile) {
+      await page.getByText("Keyword Research", { exact: true }).click();
+    } else {
+      await page.getByTestId("rf__node-keywords").click();
+    }
     await expect(page.getByRole("tab", { name: "General" })).toBeVisible();
   });
 
   test("add node via toolbar quick-add", async ({ page, isMobile }) => {
-    test.skip(isMobile, "No mobile-adapted workflow editor yet — tracked as a Phase 3 gap.");
+    test.skip(isMobile, "Mobile has no node library panel yet — tracked as a Phase 4 gap.");
     await page.goto("/automations/wf-seo-content-engine");
     await expect(page.getByTestId("rf__node-keywords")).toBeVisible();
     const nodesBefore = await page.locator(".react-flow__node").count();
@@ -69,8 +106,7 @@ test.describe("Automations & workflow editor", () => {
     await expect(page.locator(".react-flow__node")).toHaveCount(nodesBefore + 1);
   });
 
-  test("run fake execution updates node status", async ({ page, isMobile }) => {
-    test.skip(isMobile, "No mobile-adapted workflow editor yet — tracked as a Phase 3 gap.");
+  test("run fake execution updates node status", async ({ page }) => {
     await page.goto("/automations/wf-seo-content-engine");
     const triggerRow = page.locator("li", { hasText: "Manual Trigger" });
     await page.getByRole("button", { name: "Run", exact: true }).click();
@@ -108,6 +144,16 @@ test.describe("Community & Studios", () => {
     await expect(page.getByRole("heading", { name: "SEO Studio" })).toBeVisible();
     await page.getByRole("tab", { name: "Keywords" }).click();
     await expect(page.getByText("ai workflow automation")).toBeVisible();
+  });
+
+  test("marketing studio modules load", async ({ page }) => {
+    await page.goto("/marketing");
+    await expect(page.getByRole("heading", { name: "Marketing Studio" })).toBeVisible();
+    await expect(page.getByText("Social Media")).toBeVisible();
+    await page.goto("/social");
+    await expect(page.getByRole("heading", { name: "Social Studio" })).toBeVisible();
+    await page.goto("/competitors");
+    await expect(page.getByRole("heading", { name: "Competitor Intelligence" })).toBeVisible();
   });
 
   test("run detail page shows a timeline", async ({ page }) => {

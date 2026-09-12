@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { Boxes } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MiniWorkflow } from "@/components/shared/mini-workflow";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useWorkflows } from "@/features/workflows/api/hooks";
+import { useWorkflow, useWorkflows } from "@/features/workflows/api/hooks";
+import type { WorkflowSummary } from "@/types";
 
 export function RecentWorkflows() {
   const { data, isLoading } = useWorkflows();
@@ -30,23 +32,41 @@ export function RecentWorkflows() {
             <EmptyState icon={Boxes} title="No workflows yet" />
           </div>
         )}
-        {data?.slice(0, 5).map((workflow) => (
-          <Link
-            key={workflow.id}
-            href={`/automations/${workflow.id}`}
-            className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors duration-[var(--duration-fast)] hover:bg-surface-hover"
-          >
-            <div className="min-w-0">
-              <p className="truncate font-medium">{workflow.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{workflow.folder}</p>
-            </div>
-            <StatusBadge
-              label={workflow.status}
-              tone={workflow.status === "active" ? "success" : "neutral"}
-            />
-          </Link>
+        {data?.slice(0, 4).map((workflow) => (
+          <RecentWorkflowRow key={workflow.id} workflow={workflow} />
         ))}
       </div>
     </section>
+  );
+}
+
+function RecentWorkflowRow({ workflow }: { workflow: WorkflowSummary }) {
+  const { data: record } = useWorkflow(workflow.id);
+
+  return (
+    <Link
+      href={`/automations/${workflow.id}`}
+      className="block px-4 py-2.5 text-sm transition-colors duration-[var(--duration-fast)] hover:bg-surface-hover"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <p className="truncate font-medium">{workflow.name}</p>
+        <StatusBadge
+          label={workflow.status}
+          tone={workflow.status === "active" ? "success" : "neutral"}
+        />
+      </div>
+      {record ? (
+        <div className="mt-1.5 overflow-x-hidden">
+          <MiniWorkflow
+            nodes={record.nodes.slice(0, 4)}
+            edges={[]}
+            tone="dark"
+            className="text-[10px] text-foreground [&_svg]:size-2"
+          />
+        </div>
+      ) : (
+        <p className="truncate text-xs text-muted-foreground">{workflow.folder}</p>
+      )}
+    </Link>
   );
 }

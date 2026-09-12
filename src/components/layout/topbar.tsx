@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Bell,
   Bot,
   Boxes,
   Building2,
@@ -30,6 +29,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { NotificationsPopover } from "@/features/notifications/components/notifications-popover";
 import { useCreateWorkflow } from "@/features/workflows/api/hooks";
 import { useUiStore } from "@/lib/store/ui-store";
 
@@ -140,9 +140,7 @@ export function Topbar() {
           <Sparkles className="size-3.5" />
           <span className="hidden sm:inline">Crazydou AI</span>
         </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Notifications">
-          <Bell />
-        </Button>
+        <NotificationsPopover />
         <Button variant="ghost" size="icon-sm" aria-label="Help" className="hidden sm:inline-flex">
           <HelpCircle />
         </Button>

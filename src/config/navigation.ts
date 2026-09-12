@@ -14,11 +14,14 @@ import {
   Library,
   LineChart,
   Megaphone,
+  MessageSquare,
+  Mic2,
   Plug,
   Play,
   Search,
   Settings,
   Sparkles,
+  Target,
   Users,
   Wrench,
 } from "lucide-react";
@@ -50,6 +53,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "AI",
     items: [
+      { label: "Assistant", href: "/assistant", icon: Sparkles },
       { label: "Models", href: "/models", icon: Cpu },
       { label: "Knowledge", href: "/knowledge", icon: Brain },
       { label: "Tools", href: "/tools", icon: Wrench },
@@ -67,12 +71,26 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    label: "Marketing",
+    items: [
+      { label: "Content Creator", href: "/social/create", icon: Sparkles },
+      { label: "Competitors", href: "/competitors", icon: Target },
+      { label: "Ads Manager", href: "/ads", icon: Megaphone },
+      { label: "Content Calendar", href: "/content-calendar", icon: Calendar },
+      { label: "Brand Center", href: "/brand", icon: Sparkles },
+      { label: "Caption Engine", href: "/caption-generator", icon: MessageSquare },
+      { label: "Voice Generator", href: "/voice", icon: Mic2 },
+      { label: "Strategy Planner", href: "/strategy", icon: LineChart },
+      { label: "Marketing AI", href: "/marketing-ai", icon: Sparkles },
+    ],
+  },
+  {
     label: "Platform",
     items: [
       { label: "Apps", href: "/apps", icon: Plug },
       { label: "Connections", href: "/connections", icon: Plug },
       { label: "Runs", href: "/runs", icon: Play },
-      { label: "Templates", href: "/community", icon: Library },
+      { label: "Templates", href: "/templates", icon: Library },
     ],
   },
   {

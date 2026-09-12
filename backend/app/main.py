@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import agents, connectors, health, node_types, runs, workflows
+from app.api.routes import agents, connectors, health, marketing, node_types, runs, workflows
 from app.core.config import settings
 
 app = FastAPI(title=settings.app_name)
@@ -17,6 +17,7 @@ app.add_middleware(
 app.include_router(health.router, prefix=settings.api_v1_prefix)
 app.include_router(node_types.router, prefix=settings.api_v1_prefix)
 app.include_router(connectors.router, prefix=settings.api_v1_prefix)
+app.include_router(marketing.router, prefix=settings.api_v1_prefix)
 app.include_router(agents.router, prefix=settings.api_v1_prefix)
 app.include_router(runs.router, prefix=settings.api_v1_prefix)
 app.include_router(workflows.router, prefix=settings.api_v1_prefix)

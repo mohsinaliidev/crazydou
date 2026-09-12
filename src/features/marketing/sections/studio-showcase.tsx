@@ -12,6 +12,10 @@ export function StudioShowcase({
   cta,
   ctaHref,
   visual,
+  /** Renders as a sticky card in a scroll-stack sequence — pass an
+   * increasing z-index per section so later ones slide over earlier ones.
+   * Pure CSS (position: sticky + z-index), no scroll listeners. */
+  stackIndex,
 }: {
   tone: "dark" | "light";
   reverse?: boolean;
@@ -21,10 +25,22 @@ export function StudioShowcase({
   cta: string;
   ctaHref: string;
   visual: ReactNode;
+  stackIndex?: number;
 }) {
   const dark = tone === "dark";
   return (
-    <section className={cn("py-16 sm:py-24", dark ? "bg-[#07060b]" : "bg-white")}>
+    <section
+      className={cn(
+        "py-16 sm:py-24",
+        dark ? "bg-[#07060b]" : "bg-white",
+        // Sticky + z-index only — no forced min-h-screen. A full extra
+        // viewport per stacked section made the homepage scroll for far
+        // too long; natural content height keeps the layering cue without
+        // padding out the page with empty scroll distance.
+        stackIndex !== undefined && "sticky top-0 shadow-[0_-24px_60px_-24px_rgba(0,0,0,0.35)]",
+      )}
+      style={stackIndex !== undefined ? { zIndex: 10 + stackIndex } : undefined}
+    >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div
           className={cn(

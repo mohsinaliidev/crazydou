@@ -1,12 +1,30 @@
+"use client";
+
+import { useRef } from "react";
 import Link from "next/link";
 import { ArrowRight, Compass } from "lucide-react";
+import { useGSAP } from "@gsap/react";
 import { Button } from "@/components/ui/button";
+import { heroIntro } from "@/lib/gsap/animations";
 import { AgentRouterGraphic } from "@/features/marketing/graphics/agent-router-graphic";
 import { CrazydouPrompt } from "@/features/marketing/components/crazydou-prompt";
 
 export function HeroSection() {
+  const scope = useRef<HTMLElement>(null);
+
+  useGSAP(
+    () => {
+      if (!scope.current) return;
+      heroIntro(scope.current);
+    },
+    { scope },
+  );
+
   return (
-    <section className="relative overflow-hidden bg-[#07060b] pb-20 pt-16 sm:pb-28 sm:pt-20">
+    <section
+      ref={scope}
+      className="relative overflow-hidden bg-[#07060b] pb-20 pt-16 sm:pb-28 sm:pt-20"
+    >
       {/* Background: radial glow + faint grid, no heavy effects */}
       <div
         className="pointer-events-none absolute inset-0"
@@ -28,20 +46,25 @@ export function HeroSection() {
       />
 
       <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6">
-        <div className="mx-auto mb-5 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/60">
+        <div className="hero-badge mx-auto mb-5 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/60">
           <Compass className="size-3" /> AI Work Operating System
         </div>
-        <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-6xl">
-          AI work you can see,
-          <br />
-          control and <span className="bg-gradient-to-r from-accent-purple via-accent-blue to-accent-cyan bg-clip-text text-transparent">automate</span>.
+        <h1 className="text-5xl font-semibold tracking-tight text-white sm:text-7xl">
+          <span className="hero-line block">AI work you can see,</span>
+          <span className="hero-line block">
+            control and{" "}
+            <span className="bg-gradient-to-r from-accent-purple via-accent-blue to-accent-cyan bg-clip-text font-mono font-medium text-transparent italic">
+              automate
+            </span>
+            .
+          </span>
         </h1>
-        <p className="mx-auto mt-4 max-w-xl text-sm text-white/50 sm:text-base">
+        <p className="hero-description mx-auto mt-4 max-w-xl text-sm text-white/50 sm:text-base">
           Crazydou combines AI agents, visual automation, and real connectors — for SEO, marketing,
           development, China platforms, and media — into one operating system for AI-powered work.
         </p>
 
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
+        <div className="hero-cta mt-7 flex flex-wrap items-center justify-center gap-2.5">
           <Button
             size="lg"
             className="gap-1.5 bg-gradient-to-r from-accent-purple to-accent-blue px-5 text-white transition-transform duration-[var(--duration-fast)] hover:-translate-y-0.5 hover:opacity-95"

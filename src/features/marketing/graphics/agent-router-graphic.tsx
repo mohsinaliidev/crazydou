@@ -1,15 +1,25 @@
+"use client";
+
+import { useRef } from "react";
 import { Bot, Building2, Calendar, Film, Search, Sparkles, UserCheck, Wrench } from "lucide-react";
+import { useGSAP } from "@gsap/react";
+import { animateSignalPath } from "@/lib/gsap/animations";
 
 const AGENTS = [
-  { label: "SEO Agent", icon: Search },
-  { label: "Marketing Agent", icon: Calendar },
-  { label: "Developer Agent", icon: Wrench },
-  { label: "China Agent", icon: Building2 },
-  { label: "Media Agent", icon: Film },
+  { label: "SEO Agent", icon: Search, colorClass: "bg-accent-cyan/25 text-accent-cyan" },
+  { label: "Marketing Agent", icon: Calendar, colorClass: "bg-pink-500/20 text-pink-400" },
+  { label: "Developer Agent", icon: Wrench, colorClass: "bg-accent-indigo/25 text-accent-indigo" },
+  { label: "China Agent", icon: Building2, colorClass: "bg-red-500/20 text-red-400" },
+  { label: "Media Agent", icon: Film, colorClass: "bg-violet-500/20 text-violet-400" },
 ];
 
 function Connector() {
-  return <div className="h-4 w-px bg-gradient-to-b from-white/25 to-white/5" aria-hidden="true" />;
+  return (
+    <div
+      className="signal-connector relative h-4 w-px bg-gradient-to-b from-white/25 to-white/5"
+      aria-hidden="true"
+    />
+  );
 }
 
 function Pill({
@@ -17,11 +27,13 @@ function Pill({
   icon: Icon,
   accent,
   small,
+  colorClass,
 }: {
   label: string;
   icon: typeof Bot;
   accent?: boolean;
   small?: boolean;
+  colorClass?: string;
 }) {
   return (
     <div
@@ -33,15 +45,32 @@ function Pill({
             : "flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-sm font-medium text-white/90"
       }
     >
-      <Icon className={small ? "size-3" : "size-3.5"} aria-hidden="true" />
+      {colorClass ? (
+        <span className={`flex size-4 shrink-0 items-center justify-center rounded-full ${colorClass}`}>
+          <Icon className="size-2.5" aria-hidden="true" />
+        </span>
+      ) : (
+        <Icon className={small ? "size-3" : "size-3.5"} aria-hidden="true" />
+      )}
       {label}
     </div>
   );
 }
 
 export function AgentRouterGraphic() {
+  const scope = useRef<HTMLDivElement>(null);
+
+  useGSAP(() => {
+    if (!scope.current) return;
+    const result = animateSignalPath(scope.current, ".signal-connector");
+    return result?.cleanup;
+  }, []);
+
   return (
-    <div className="relative flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-8">
+    <div
+      ref={scope}
+      className="relative flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-8"
+    >
       <Pill label="Prompt" icon={Sparkles} small />
       <Connector />
       <Pill label="Crazydou AI" icon={Sparkles} accent />
@@ -51,8 +80,8 @@ export function AgentRouterGraphic() {
       <div className="flex flex-wrap items-start justify-center gap-2.5">
         {AGENTS.map((agent) => (
           <div key={agent.label} className="flex flex-col items-center gap-2">
-            <div className="h-3 w-px bg-white/15" aria-hidden="true" />
-            <Pill label={agent.label} icon={agent.icon} small />
+            <div className="signal-connector relative h-3 w-px bg-white/15" aria-hidden="true" />
+            <Pill label={agent.label} icon={agent.icon} colorClass={agent.colorClass} small />
           </div>
         ))}
       </div>

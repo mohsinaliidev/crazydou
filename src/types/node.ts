@@ -81,7 +81,9 @@ export type InspectorTabId =
   | "knowledge"
   | "memory"
   | "output"
-  | "advanced";
+  | "advanced"
+  | "explanation"
+  | "logs";
 
 export interface InspectorTab {
   id: InspectorTabId;

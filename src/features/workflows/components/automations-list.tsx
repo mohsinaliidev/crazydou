@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Boxes, Loader2, Plus, Search } from "lucide-react";
+import { Boxes, LayoutGrid, List, Loader2, Plus, Search } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -25,6 +25,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AutomationsActivityView } from "@/features/workflows/components/automations-activity-view";
+import { AutomationsGridView } from "@/features/workflows/components/automations-grid-view";
 import { useCreateWorkflow, useWorkflows } from "@/features/workflows/api/hooks";
 import type { WorkflowStatus } from "@/types";
 
@@ -115,47 +118,71 @@ export function AutomationsList() {
             description="Try a different search, or create a new automation to get started."
           />
         ) : (
-          <div className="overflow-hidden rounded-lg border border-border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Folder</TableHead>
-                  <TableHead>Nodes</TableHead>
-                  <TableHead>Owner</TableHead>
-                  <TableHead>Last run</TableHead>
-                  <TableHead>Updated</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((workflow) => (
-                  <TableRow key={workflow.id} className="cursor-pointer">
-                    <TableCell className="font-medium">
-                      <Link href={`/automations/${workflow.id}`} className="hover:underline">
-                        {workflow.name}
-                      </Link>
-                      <p className="mt-0.5 line-clamp-1 text-xs font-normal text-muted-foreground">
-                        {workflow.description}
-                      </p>
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge label={workflow.status} tone={STATUS_TONE[workflow.status]} />
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{workflow.folder}</TableCell>
-                    <TableCell className="text-muted-foreground">{workflow.nodeCount}</TableCell>
-                    <TableCell className="text-muted-foreground">{workflow.owner}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {workflow.lastRunStatus ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {new Date(workflow.updatedAt).toLocaleDateString()}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <Tabs defaultValue="grid">
+            <TabsList className="mb-3">
+              <TabsTrigger value="grid" className="gap-1.5">
+                <LayoutGrid className="size-3.5" /> Grid
+              </TabsTrigger>
+              <TabsTrigger value="list" className="gap-1.5">
+                <List className="size-3.5" /> List
+              </TabsTrigger>
+              <TabsTrigger value="activity" className="gap-1.5">
+                Activity
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="grid">
+              <AutomationsGridView workflows={filtered} />
+            </TabsContent>
+
+            <TabsContent value="list">
+              <div className="overflow-hidden rounded-lg border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Folder</TableHead>
+                      <TableHead>Nodes</TableHead>
+                      <TableHead>Owner</TableHead>
+                      <TableHead>Last run</TableHead>
+                      <TableHead>Updated</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((workflow) => (
+                      <TableRow key={workflow.id} className="cursor-pointer">
+                        <TableCell className="font-medium">
+                          <Link href={`/automations/${workflow.id}`} className="hover:underline">
+                            {workflow.name}
+                          </Link>
+                          <p className="mt-0.5 line-clamp-1 text-xs font-normal text-muted-foreground">
+                            {workflow.description}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge label={workflow.status} tone={STATUS_TONE[workflow.status]} />
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{workflow.folder}</TableCell>
+                        <TableCell className="text-muted-foreground">{workflow.nodeCount}</TableCell>
+                        <TableCell className="text-muted-foreground">{workflow.owner}</TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {workflow.lastRunStatus ?? "—"}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {new Date(workflow.updatedAt).toLocaleDateString()}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="activity">
+              <AutomationsActivityView workflows={filtered} />
+            </TabsContent>
+          </Tabs>
         )}
       </div>
     </div>

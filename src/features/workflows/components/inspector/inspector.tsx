@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getNodeDefinition } from "@/lib/mock/node-definitions";
 import { useWorkflowEditorStore } from "@/features/workflows/store/editor-store";
-import type { InspectorTabId, WorkflowNodeRecord } from "@/types";
+import type { ExecutionStatus, InspectorTabId, WorkflowNodeRecord } from "@/types";
 import { FieldEditor } from "./field-editor";
 
 interface InspectorProps {
@@ -33,9 +33,14 @@ export function Inspector({ node, onChangeLabel, onChangeField }: InspectorProps
   }
 
   const baseTabs = definition.inspectorTabs ?? [{ id: "general" as InspectorTabId, label: "General" }];
-  const tabs = baseTabs.some((t) => t.id === "output")
+  const withOutput = baseTabs.some((t) => t.id === "output")
     ? baseTabs
     : [...baseTabs, { id: "output" as InspectorTabId, label: "Output" }];
+  const tabs = [
+    ...withOutput,
+    { id: "logs" as InspectorTabId, label: "Logs" },
+    { id: "explanation" as InspectorTabId, label: "AI Explanation" },
+  ];
 
   const fieldsByTab = new Map<InspectorTabId, typeof definition.fields>();
   for (const field of definition.fields) {
@@ -71,6 +76,14 @@ export function Inspector({ node, onChangeLabel, onChangeField }: InspectorProps
           tab.id === "output" ? (
             <TabsContent key={tab.id} value={tab.id} className="flex-1 overflow-y-auto p-3">
               <OutputPanel output={output} isRunning={status === "running" || status === "queued"} />
+            </TabsContent>
+          ) : tab.id === "logs" ? (
+            <TabsContent key={tab.id} value={tab.id} className="flex-1 overflow-y-auto p-3">
+              <LogsPanel nodeId={node.id} status={status} hasOutput={output !== undefined} />
+            </TabsContent>
+          ) : tab.id === "explanation" ? (
+            <TabsContent key={tab.id} value={tab.id} className="flex-1 overflow-y-auto p-3">
+              <ExplanationPanel definitionName={definition.name} description={definition.description} category={definition.category} />
             </TabsContent>
           ) : (
             <TabsContent key={tab.id} value={tab.id} className="flex-1 space-y-4 overflow-y-auto p-3">
@@ -113,6 +126,49 @@ function OutputPanel({ output, isRunning }: { output: unknown; isRunning: boolea
     <pre className="overflow-x-auto rounded-md border border-border bg-background p-2.5 font-mono text-[11px] leading-relaxed">
       {JSON.stringify(output, null, 2)}
     </pre>
+  );
+}
+
+function LogsPanel({
+  nodeId,
+  status,
+  hasOutput,
+}: {
+  nodeId: string;
+  status: ExecutionStatus | undefined;
+  hasOutput: boolean;
+}) {
+  const lines: string[] = [`[${nodeId}] status: ${status ?? "idle"}`];
+  if (status === "running" || status === "queued") lines.push("Waiting for this step to finish…");
+  if (status === "success") lines.push(hasOutput ? "Completed and produced output." : "Completed with no output.");
+  if (status === "error") lines.push("Failed — see the error banner above for details.");
+  if (!status || status === "idle") lines.push("No execution yet — run the workflow to generate logs.");
+
+  return (
+    <pre className="overflow-x-auto rounded-md border border-border bg-background p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
+      {lines.join("\n")}
+    </pre>
+  );
+}
+
+function ExplanationPanel({
+  definitionName,
+  description,
+  category,
+}: {
+  definitionName: string;
+  description: string;
+  category: string;
+}) {
+  return (
+    <div className="space-y-2 rounded-md border border-accent-purple/20 bg-accent-purple/5 p-3 text-xs">
+      <p className="flex items-center gap-1.5 font-medium text-accent-purple">
+        <Sparkles className="size-3" /> Crazydou AI
+      </p>
+      <p className="text-foreground">
+        This is a <span className="font-medium">{category}</span> step called &quot;{definitionName}&quot;. {description}
+      </p>
+    </div>
   );
 }
 

@@ -1,3 +1,8 @@
+"use client";
+
+import { useRef } from "react";
+import { useGSAP } from "@gsap/react";
+import { scrollRevealCards } from "@/lib/gsap/animations";
 import {
   AgentDependencyGraphic,
   ApprovalFlowGraphic,
@@ -5,9 +10,19 @@ import {
 } from "@/features/marketing/graphics/agent-feature-graphics";
 
 export function AgentBento() {
+  const scope = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (!scope.current) return;
+      scrollRevealCards(scope.current, ".bento-card");
+    },
+    { scope },
+  );
+
   return (
     <section className="bg-[#07060b] py-16 sm:py-24">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+      <div ref={scope} className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
             Build AI agents you can actually understand.
@@ -19,7 +34,7 @@ export function AgentBento() {
         </div>
 
         <div className="mt-10 grid gap-4 lg:grid-cols-3">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 lg:col-span-2">
+          <div className="bento-card rounded-2xl border border-white/10 bg-white/[0.02] p-6 lg:col-span-2">
             <h3 className="text-base font-medium text-white">
               Build complex AI without getting boxed in.
             </h3>
@@ -30,7 +45,7 @@ export function AgentBento() {
             <AgentDependencyGraphic />
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6">
+          <div className="bento-card rounded-2xl border border-white/10 bg-white/[0.02] p-6">
             <h3 className="text-base font-medium text-white">Keep people in control.</h3>
             <p className="mt-1.5 text-sm text-white/50">
               Combine AI reasoning with approvals, policies, and structured outputs.
@@ -38,7 +53,7 @@ export function AgentBento() {
             <ApprovalFlowGraphic />
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 lg:col-span-3">
+          <div className="bento-card rounded-2xl border border-white/10 bg-white/[0.02] p-6 lg:col-span-3">
             <h3 className="text-base font-medium text-white">Use the model that fits the job.</h3>
             <p className="mt-1.5 max-w-md text-sm text-white/50">
               Local or hosted, general or specialized — swap models per agent without touching the

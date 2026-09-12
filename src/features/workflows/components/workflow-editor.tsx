@@ -25,12 +25,14 @@ import { Canvas } from "@/features/workflows/components/canvas";
 import { NodeLibrary } from "@/features/workflows/components/library/node-library";
 import { Inspector } from "@/features/workflows/components/inspector/inspector";
 import { ExecutionPanel } from "@/features/workflows/components/execution/execution-panel";
+import { MobileWorkflowView } from "@/features/workflows/components/mobile-workflow-view";
 import { WorkflowToolbar } from "@/features/workflows/components/workflow-toolbar";
 import { WorkflowStartState } from "@/features/workflows/components/workflow-start-state";
 import { runFakeExecution } from "@/features/workflows/engine/fake-execution";
 import { fromRfNodes, fromRfEdges, toRfEdges, toRfNodes } from "@/features/workflows/engine/rf-adapters";
 import { useNodeDefinitions, useSaveWorkflow, useWorkflow } from "@/features/workflows/api/hooks";
 import { useWorkflowEditorStore } from "@/features/workflows/store/editor-store";
+import { useIsMobile } from "@/lib/hooks/use-media-query";
 import { Boxes } from "lucide-react";
 import type { NodeDefinition, WorkflowNodeData } from "@/types";
 
@@ -74,6 +76,7 @@ function WorkflowEditorCanvas({
   definitions: NodeDefinition[];
 }) {
   const router = useRouter();
+  const isMobile = useIsMobile();
   const [nodes, setNodes] = useState<Node<WorkflowNodeData>[]>(() => toRfNodes(workflow.nodes));
   const [edges, setEdges] = useState<Edge[]>(() => toRfEdges(workflow.edges));
   const [status, setStatus] = useState(workflow.status);
@@ -213,6 +216,17 @@ function WorkflowEditorCanvas({
         <WorkflowStartState
           onAddTrigger={() => setLibraryOpen(true)}
           onUseTemplate={() => router.push("/community")}
+        />
+      ) : isMobile ? (
+        <MobileWorkflowView
+          nodes={fromRfNodes(nodes)}
+          onChangeLabel={(label) => updateSelectedNode((data) => ({ ...data, label }))}
+          onChangeField={(fieldId, value) =>
+            updateSelectedNode((data) => ({
+              ...data,
+              values: { ...data.values, [fieldId]: value },
+            }))
+          }
         />
       ) : (
       <ResizablePanelGroup orientation="vertical" className="flex-1">

@@ -40,34 +40,49 @@ export default function MarketingHome() {
         <AgentBento />
         <DeploymentSection />
         <UseCaseSelectorLight />
-        <StudioShowcase
-          tone="light"
-          eyebrow="SEO Studio"
-          heading="Turn SEO research into a repeatable system."
-          description="Research keywords, brief content, generate drafts, and publish — with a real agent doing the work and a human approving it."
-          cta="Explore SEO Studio"
-          ctaHref="/seo"
-          visual={<SeoPreviewVisual />}
-        />
-        <StudioShowcase
-          tone="light"
-          reverse
-          eyebrow="Marketing Studio"
-          heading="From campaign idea to live creative."
-          description="Draft audiences and creative, route for approval, and launch — with every step visible before spend happens."
-          cta="Explore Marketing Studio"
-          ctaHref="/marketing"
-          visual={<MarketingPreviewVisual />}
-        />
-        <StudioShowcase
-          tone="dark"
-          eyebrow="Developer Studio"
-          heading={"Code when you need it.\nAgents when you don't."}
-          description="A developer agent implements a scoped task, runs tests, and opens a pull request for human review — on your repository, your branch."
-          cta="Explore Developer Studio"
-          ctaHref="/developer"
-          visual={<DeveloperPreviewVisual />}
-        />
+        {/*
+          Sticky scroll-stack: each studio card pins and the next slides
+          over it. Wrapped in its own stacking context (isolate) so the
+          z-index values used to layer the cards can never leak out and
+          paint over ApprovalSection/CollaborationSection/etc. below —
+          without this wrapper, an explicit z-index on a position:sticky
+          element competes at the *page's* stacking level, not just within
+          this group, and permanently covers any later sibling that has no
+          z-index of its own (which is every plain section after it).
+        */}
+        <div className="relative isolate">
+          <StudioShowcase
+            tone="light"
+            eyebrow="SEO Studio"
+            heading="Turn SEO research into a repeatable system."
+            description="Research keywords, brief content, generate drafts, and publish — with a real agent doing the work and a human approving it."
+            cta="Explore SEO Studio"
+            ctaHref="/seo"
+            visual={<SeoPreviewVisual />}
+            stackIndex={0}
+          />
+          <StudioShowcase
+            tone="light"
+            reverse
+            eyebrow="Marketing Studio"
+            heading="From campaign idea to live creative."
+            description="Draft audiences and creative, route for approval, and launch — with every step visible before spend happens."
+            cta="Explore Marketing Studio"
+            ctaHref="/marketing"
+            visual={<MarketingPreviewVisual />}
+            stackIndex={1}
+          />
+          <StudioShowcase
+            tone="dark"
+            eyebrow="Developer Studio"
+            heading={"Code when you need it.\nAgents when you don't."}
+            description="A developer agent implements a scoped task, runs tests, and opens a pull request for human review — on your repository, your branch."
+            cta="Explore Developer Studio"
+            ctaHref="/developer"
+            visual={<DeveloperPreviewVisual />}
+            stackIndex={2}
+          />
+        </div>
         <ApprovalSection />
         <CollaborationSection />
         <TemplateRail />
