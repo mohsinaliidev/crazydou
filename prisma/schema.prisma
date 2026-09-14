@@ -1,0 +1,616 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Identity & auth (Auth.js / NextAuth Prisma adapter shape)
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String?
+  name          String?
+  companyName   String?
+  emailVerified DateTime?
+  image         String?
+  role          UserRole  @default(OWNER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+
+  socialAccounts      SocialAccount[]
+  content             Content[]
+  campaigns           Campaign[]
+  competitorAnalyses  CompetitorAnalysis[]
+  websites            Website[]
+  reports             Report[]
+  aiGenerationRequests AIGenerationRequest[]
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  EDITOR
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ---------------------------------------------------------------------------
+// Social — connected accounts
+// ---------------------------------------------------------------------------
+
+enum SocialPlatform {
+  FACEBOOK
+  INSTAGRAM
+  LINKEDIN
+  TIKTOK
+}
+
+enum SocialAccountStatus {
+  CONNECTED
+  EXPIRED
+  REVOKED
+  ERROR
+}
+
+model SocialAccount {
+  id               String               @id @default(cuid())
+  userId           String
+  platform         SocialPlatform
+  accountName      String
+  externalAccountId String?
+  accessToken      String               @db.Text
+  refreshToken     String?              @db.Text
+  tokenExpiresAt   DateTime?
+  status           SocialAccountStatus  @default(CONNECTED)
+  connectedAt      DateTime             @default(now())
+
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content Content[]
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Social — content & publishing
+// ---------------------------------------------------------------------------
+
+enum ContentType {
+  IMAGE
+  VIDEO
+  VOICE
+  CAPTION
+  HASHTAG
+  AD
+}
+
+enum ContentStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  FAILED
+}
+
+model Content {
+  id              String        @id @default(cuid())
+  userId          String
+  socialAccountId String?
+  type            ContentType
+  prompt          String?       @db.Text
+  title           String?
+  description     String?       @db.Text
+  imageUrl        String?
+  videoUrl        String?
+  voiceUrl        String?
+  status          ContentStatus @default(DRAFT)
+  scheduledAt     DateTime?
+  publishedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount? @relation(fields: [socialAccountId], references: [id], onDelete: SetNull)
+  captions      Caption[]
+  analytics     Analytics[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Caption {
+  id        String   @id @default(cuid())
+  contentId String
+  text      String   @db.Text
+  hashtags  String[]
+  language  String   @default("en")
+  createdAt DateTime @default(now())
+
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@index([contentId])
+}
+
+model Analytics {
+  id             String   @id @default(cuid())
+  contentId      String
+  views          Int      @default(0)
+  likes          Int      @default(0)
+  shares         Int      @default(0)
+  comments       Int      @default(0)
+  engagementRate Decimal  @default(0) @db.Decimal(5, 2)
+  collectedAt    DateTime @default(now())
+
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@index([contentId])
+}
+
+// ---------------------------------------------------------------------------
+// Social — campaigns, ads & competitors
+// ---------------------------------------------------------------------------
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+model Campaign {
+  id        String         @id @default(cuid())
+  userId    String
+  name      String
+  budget    Decimal        @db.Decimal(10, 2)
+  startDate DateTime
+  endDate   DateTime
+  status    CampaignStatus @default(DRAFT)
+  createdAt DateTime       @default(now())
+
+  user User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ads  Advertisement[]
+
+  @@index([userId])
+}
+
+model Advertisement {
+  id          String  @id @default(cuid())
+  campaignId  String
+  platform    SocialPlatform
+  budget      Decimal @db.Decimal(10, 2)
+  clicks      Int     @default(0)
+  impressions Int     @default(0)
+  conversions Decimal @default(0) @db.Decimal(5, 2)
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId])
+}
+
+model CompetitorAnalysis {
+  id             String         @id @default(cuid())
+  userId         String
+  brandName      String
+  platform       SocialPlatform
+  followers      Int            @default(0)
+  engagement     Decimal        @default(0) @db.Decimal(5, 2)
+  analysisReport String?        @db.Text
+  analyzedAt     DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// SEO — site, audit & crawl
+// ---------------------------------------------------------------------------
+
+model Website {
+  id        String   @id @default(cuid())
+  userId    String
+  domainUrl String
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auditRuns        AuditRun[]
+  keywords         Keyword[]
+  keywordClusters  KeywordCluster[]
+  pages            PageSEO[]
+  links            LinkRecord[]
+
+  @@unique([userId, domainUrl])
+}
+
+enum AuditStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model AuditRun {
+  id          String     @id @default(cuid())
+  websiteId   String
+  status      AuditStatus @default(PENDING)
+  healthScore Int?
+  startedAt   DateTime   @default(now())
+  completedAt DateTime?
+
+  website          Website           @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  pageCrawls       PageCrawl[]
+  issues           AuditIssue[]
+  technicalChecks  TechnicalCheck[]
+
+  @@index([websiteId])
+}
+
+model PageCrawl {
+  id              String   @id @default(cuid())
+  auditRunId      String
+  url             String
+  statusCode      Int?
+  title           String?
+  metaDescription String?
+  h1Count         Int      @default(0)
+  wordCount       Int      @default(0)
+  canonicalUrl    String?
+  indexable       Boolean  @default(true)
+  crawlDepth      Int      @default(0)
+  crawledAt       DateTime @default(now())
+
+  auditRun AuditRun @relation(fields: [auditRunId], references: [id], onDelete: Cascade)
+
+  @@index([auditRunId])
+}
+
+enum IssueSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum IssueCategory {
+  CRAWL
+  ON_PAGE
+  TECHNICAL
+  SECURITY
+  DUPLICATE_CONTENT
+  MOBILE
+  SCHEMA
+  LINKS
+  IMAGES
+}
+
+model AuditIssue {
+  id            String        @id @default(cuid())
+  auditRunId    String
+  category      IssueCategory
+  severity      IssueSeverity
+  pageUrl       String?
+  message       String        @db.Text
+  fixSuggestion String?       @db.Text
+  createdAt     DateTime      @default(now())
+
+  auditRun AuditRun @relation(fields: [auditRunId], references: [id], onDelete: Cascade)
+
+  @@index([auditRunId])
+}
+
+// ---------------------------------------------------------------------------
+// SEO — keyword research & clustering
+// ---------------------------------------------------------------------------
+
+enum KeywordSource {
+  PRIMARY
+  EXPANSION
+  GAP
+  LSI
+}
+
+enum KeywordIntent {
+  INFORMATIONAL
+  NAVIGATIONAL
+  COMMERCIAL
+  TRANSACTIONAL
+}
+
+enum KeywordTrend {
+  RISING
+  STABLE
+  DECLINING
+}
+
+model Keyword {
+  id             String         @id @default(cuid())
+  websiteId      String
+  term           String
+  source         KeywordSource  @default(EXPANSION)
+  searchVolume   Int?
+  difficultyScore Int?
+  cpc            Decimal?       @db.Decimal(6, 2)
+  intent         KeywordIntent?
+  trend          KeywordTrend?
+  createdAt      DateTime       @default(now())
+
+  website        Website          @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  clusterLinks   ClusterKeyword[]
+
+  @@index([websiteId])
+  @@unique([websiteId, term])
+}
+
+enum TargetPageType {
+  HOMEPAGE
+  SERVICE_PAGE
+  BLOG
+  LANDING_PAGE
+}
+
+model KeywordCluster {
+  id                 String          @id @default(cuid())
+  websiteId          String
+  name               String
+  pillarKeywordId    String?
+  targetPageType     TargetPageType  @default(SERVICE_PAGE)
+  urlSlug            String?
+  trafficPotential   Int?
+  competitionLevel   String?
+  createdAt          DateTime        @default(now())
+
+  website  Website          @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  keywords ClusterKeyword[]
+
+  @@index([websiteId])
+}
+
+model ClusterKeyword {
+  clusterId String
+  keywordId String
+
+  cluster KeywordCluster @relation(fields: [clusterId], references: [id], onDelete: Cascade)
+  keyword Keyword        @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+
+  @@id([clusterId, keywordId])
+}
+
+// ---------------------------------------------------------------------------
+// SEO — on-page, images & links
+// ---------------------------------------------------------------------------
+
+model PageSEO {
+  id                  String   @id @default(cuid())
+  websiteId           String
+  url                 String
+  titleVariants       String[]
+  descriptionVariants String[]
+  selectedTitle       String?
+  selectedDescription String?
+  headings            Json?
+  contentScore        Int?
+  wordCount           Int?
+  keywordDensity      Decimal? @db.Decimal(4, 2)
+  readabilityScore    Decimal? @db.Decimal(4, 1)
+  eeatChecklist       Json?
+  updatedAt           DateTime @updatedAt
+
+  website Website        @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  images  ImageAsset[]
+  schemas SchemaMarkup[]
+
+  @@unique([websiteId, url])
+}
+
+enum AltTextStatus {
+  MISSING
+  GENERATED
+  REVIEWED
+  GENERIC
+}
+
+model ImageAsset {
+  id              String        @id @default(cuid())
+  pageId          String
+  originalUrl     String
+  altText         String?
+  altTextStatus   AltTextStatus @default(MISSING)
+  fileName        String?
+  sizeKb          Int?
+  format          String?
+  optimizedUrl    String?
+  hasLazyLoading  Boolean       @default(false)
+  schemaAdded     Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+
+  page PageSEO @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
+}
+
+enum LinkType {
+  INTERNAL
+  EXTERNAL
+}
+
+enum LinkStatus {
+  OK
+  BROKEN
+  REDIRECT
+}
+
+model LinkRecord {
+  id              String     @id @default(cuid())
+  websiteId       String
+  sourceUrl       String
+  targetUrl       String
+  anchorText      String?
+  type            LinkType
+  relAttributes   String[]
+  status          LinkStatus @default(OK)
+  toxic           Boolean    @default(false)
+  checkedAt       DateTime   @default(now())
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@index([websiteId])
+}
+
+model SchemaMarkup {
+  id         String   @id @default(cuid())
+  pageId     String
+  schemaType String
+  jsonLd     Json
+  validated  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  page PageSEO @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
+}
+
+// ---------------------------------------------------------------------------
+// SEO — technical checks
+// ---------------------------------------------------------------------------
+
+enum TechnicalCheckType {
+  CORE_WEB_VITALS
+  CRAWLABILITY
+  MOBILE
+  SCHEMA
+  SECURITY
+  DUPLICATE_CONTENT
+}
+
+model TechnicalCheck {
+  id          String             @id @default(cuid())
+  auditRunId  String
+  checkType   TechnicalCheckType
+  metricName  String
+  value       String?
+  target      String?
+  passed      Boolean
+  checkedAt   DateTime           @default(now())
+
+  auditRun AuditRun @relation(fields: [auditRunId], references: [id], onDelete: Cascade)
+
+  @@index([auditRunId])
+}
+
+// ---------------------------------------------------------------------------
+// Platform — AI generation log, jobs & reports
+// ---------------------------------------------------------------------------
+
+enum AIProviderType {
+  OLLAMA
+  STABLE_DIFFUSION
+  TTS
+  MOCK
+}
+
+enum AIRequestStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+model AIGenerationRequest {
+  id         String           @id @default(cuid())
+  userId     String
+  provider   AIProviderType
+  modelName  String?
+  promptJson Json
+  outputRef  String?
+  status     AIRequestStatus  @default(QUEUED)
+  latencyMs  Int?
+  createdAt  DateTime         @default(now())
+  completedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum JobStatus {
+  WAITING
+  ACTIVE
+  COMPLETED
+  FAILED
+  DELAYED
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  queueName   String
+  type        String
+  payloadJson Json
+  status      JobStatus @default(WAITING)
+  attempts    Int       @default(0)
+  result      Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([queueName, status])
+}
+
+enum ReportType {
+  SOCIAL
+  SEO
+}
+
+model Report {
+  id          String     @id @default(cuid())
+  userId      String
+  type        ReportType
+  scope       String?
+  summaryJson Json
+  generatedAt DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

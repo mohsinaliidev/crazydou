@@ -1,0 +1,9 @@
+# Replace with your real domain once DNS points at the KVM 8 box.
+# Caddy issues and renews the TLS certificate automatically via Let's Encrypt.
+:80 {
+	reverse_proxy app:3000
+}
+
+# example.com {
+# 	reverse_proxy app:3000
+# }
