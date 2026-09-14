@@ -1,6 +1,6 @@
 import type { Job } from "bullmq";
 import { prisma } from "@/lib/prisma";
-import type { SeoCrawlJob } from "@/lib/queue/queues";
+import { getSeoAuditQueue, type SeoCrawlJob } from "@/lib/queue/queues";
 
 /**
  * Phase 1: replace this body with a Playwright crawl of the website,
@@ -14,6 +14,8 @@ export async function processSeoCrawl(job: Job<SeoCrawlJob>) {
   const website = await prisma.website.findUnique({ where: { id: websiteId } });
   if (!website) return;
 
+  await prisma.auditRun.update({ where: { id: auditRunId }, data: { status: "RUNNING" } });
+
   await prisma.pageCrawl.create({
     data: {
       auditRunId,
@@ -23,4 +25,6 @@ export async function processSeoCrawl(job: Job<SeoCrawlJob>) {
       crawlDepth: 0,
     },
   });
+
+  await getSeoAuditQueue().add("audit", { auditRunId });
 }

@@ -48,3 +48,13 @@ export const keywordCreateSchema = z.object({
   term: z.string().min(1),
   source: z.enum(["PRIMARY", "EXPANSION", "GAP", "LSI"]).default("PRIMARY"),
 });
+
+export const competitorAnalysisCreateSchema = z.object({
+  brandName: z.string().min(1),
+  platform: z.enum(["FACEBOOK", "INSTAGRAM", "LINKEDIN", "TIKTOK"]),
+});
+
+export const advertisementCreateSchema = z.object({
+  platform: z.enum(["FACEBOOK", "INSTAGRAM", "LINKEDIN", "TIKTOK"]),
+  budget: z.coerce.number().nonnegative(),
+});

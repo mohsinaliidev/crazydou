@@ -45,24 +45,31 @@ export interface ReportGeneratorJob {
   scope?: string;
 }
 
-function createQueue<T extends object>(name: QueueName) {
-  return new Queue<T>(name, { connection: redisConnection });
+// Queues connect to Redis as soon as they're constructed. Building them
+// lazily (rather than as module-level singletons) keeps `next build` and
+// route module evaluation from opening Redis connections it doesn't need —
+// a queue is only ever constructed the first time a route or worker
+// actually calls its getter.
+const queueCache = new Map<QueueName, Queue>();
+
+function getQueue<T extends object>(name: QueueName): Queue<T> {
+  let queue = queueCache.get(name);
+  if (!queue) {
+    queue = new Queue<T>(name, { connection: redisConnection });
+    queueCache.set(name, queue);
+  }
+  return queue as Queue<T>;
 }
 
-export const contentGenerationQueue = createQueue<ContentGenerationJob>(
-  QUEUE_NAMES.CONTENT_GENERATION
-);
-export const seoCrawlQueue = createQueue<SeoCrawlJob>(QUEUE_NAMES.SEO_CRAWL);
-export const seoAuditQueue = createQueue<SeoAuditJob>(QUEUE_NAMES.SEO_AUDIT);
-export const keywordResearchQueue = createQueue<KeywordResearchJob>(
-  QUEUE_NAMES.KEYWORD_RESEARCH
-);
-export const publishSchedulerQueue = createQueue<PublishSchedulerJob>(
-  QUEUE_NAMES.PUBLISH_SCHEDULER
-);
-export const analyticsCollectorQueue = createQueue<AnalyticsCollectorJob>(
-  QUEUE_NAMES.ANALYTICS_COLLECTOR
-);
-export const reportGeneratorQueue = createQueue<ReportGeneratorJob>(
-  QUEUE_NAMES.REPORT_GENERATOR
-);
+export const getContentGenerationQueue = () =>
+  getQueue<ContentGenerationJob>(QUEUE_NAMES.CONTENT_GENERATION);
+export const getSeoCrawlQueue = () => getQueue<SeoCrawlJob>(QUEUE_NAMES.SEO_CRAWL);
+export const getSeoAuditQueue = () => getQueue<SeoAuditJob>(QUEUE_NAMES.SEO_AUDIT);
+export const getKeywordResearchQueue = () =>
+  getQueue<KeywordResearchJob>(QUEUE_NAMES.KEYWORD_RESEARCH);
+export const getPublishSchedulerQueue = () =>
+  getQueue<PublishSchedulerJob>(QUEUE_NAMES.PUBLISH_SCHEDULER);
+export const getAnalyticsCollectorQueue = () =>
+  getQueue<AnalyticsCollectorJob>(QUEUE_NAMES.ANALYTICS_COLLECTOR);
+export const getReportGeneratorQueue = () =>
+  getQueue<ReportGeneratorJob>(QUEUE_NAMES.REPORT_GENERATOR);

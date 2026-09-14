@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth/session";
 import { contentCreateSchema } from "@/lib/validation/schemas";
 import { handleRouteError } from "@/lib/api/errors";
-import { getAITextProvider } from "@/lib/ai";
+import { getContentGenerationQueue } from "@/lib/queue/queues";
 
 export async function GET(request: Request) {
   try {
@@ -39,28 +39,11 @@ export async function POST(request: Request) {
       },
     });
 
-    // Kick off generation synchronously against the AI provider layer for now.
-    // Once the job queue (BullMQ) is wired to a real worker, this call moves
-    // into a `content-generation` job instead of running inline.
     if (body.prompt) {
-      const provider = getAITextProvider();
-      const generated = await provider.generateText(body.prompt, { purpose: "caption" });
-
-      await prisma.content.update({
-        where: { id: content.id },
-        data: {
-          status: "PENDING_REVIEW",
-          captions: { create: { text: generated.text, hashtags: generated.hashtags ?? [] } },
-        },
-      });
+      await getContentGenerationQueue().add("generate", { contentId: content.id });
     }
 
-    const result = await prisma.content.findUnique({
-      where: { id: content.id },
-      include: { captions: true },
-    });
-
-    return NextResponse.json({ content: result }, { status: 201 });
+    return NextResponse.json({ content }, { status: 201 });
   } catch (error) {
     return handleRouteError(error);
   }
