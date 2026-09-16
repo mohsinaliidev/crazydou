@@ -2,7 +2,14 @@ import type { Job } from "bullmq";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { crawlWebsite } from "@/lib/seo/crawler";
-import { fleschReadingEase, buildEeatChecklist, computeContentScore } from "@/lib/seo/onpage";
+import {
+  fleschReadingEase,
+  buildEeatChecklist,
+  computeContentScore,
+  computeKeywordDensity,
+} from "@/lib/seo/onpage";
+import { findDuplicateContent } from "@/lib/seo/technical";
+import { getAITextProvider } from "@/lib/ai";
 import { getSeoAuditQueue, type SeoCrawlJob } from "@/lib/queue/queues";
 
 export async function processSeoCrawl(job: Job<SeoCrawlJob>) {
@@ -22,10 +29,16 @@ export async function processSeoCrawl(job: Job<SeoCrawlJob>) {
       statusCode: page.statusCode,
       title: page.title,
       metaDescription: page.metaDescription,
-      h1Count: page.h1Count,
+      h1Count: page.headings.h1,
+      h2Count: page.headings.h2,
+      h3Count: page.headings.h3,
+      h4Count: page.headings.h4,
+      h5Count: page.headings.h5,
+      h6Count: page.headings.h6,
       wordCount: page.wordCount,
       canonicalUrl: page.canonicalUrl,
       indexable: page.indexable,
+      lastModified: page.lastModified ? new Date(page.lastModified) : null,
       crawlDepth: page.crawlDepth,
     })),
   });
@@ -68,29 +81,54 @@ export async function processSeoCrawl(job: Job<SeoCrawlJob>) {
       url: page.url,
       externalLinkCount,
       wordCount: page.wordCount,
-      h1Count: page.h1Count,
+      h1Count: page.headings.h1,
     });
     const contentScore = computeContentScore({ readabilityScore, eeat, wordCount: page.wordCount });
 
-    await prisma.pageSEO.upsert({
+    const existing = await prisma.pageSEO.findUnique({
+      where: { websiteId_url: { websiteId, url: page.url } },
+      select: { id: true, focusKeyword: true },
+    });
+    const keywordDensity = existing?.focusKeyword
+      ? computeKeywordDensity(page.bodyText, existing.focusKeyword)
+      : null;
+
+    const pageSeo = await prisma.pageSEO.upsert({
       where: { websiteId_url: { websiteId, url: page.url } },
       create: {
         websiteId,
         url: page.url,
-        headings: { h1Count: page.h1Count },
+        headings: page.headings as unknown as Prisma.InputJsonValue,
         wordCount: page.wordCount,
         readabilityScore,
+        keywordDensity,
         eeatChecklist: eeat as unknown as Prisma.InputJsonValue,
         contentScore,
       },
       update: {
-        headings: { h1Count: page.h1Count },
+        headings: page.headings as unknown as Prisma.InputJsonValue,
         wordCount: page.wordCount,
         readabilityScore,
+        keywordDensity,
         eeatChecklist: eeat as unknown as Prisma.InputJsonValue,
         contentScore,
       },
     });
+
+    // Replace this page's image inventory with what was just crawled.
+    await prisma.imageAsset.deleteMany({ where: { pageId: pageSeo.id } });
+    if (page.images.length > 0) {
+      await prisma.imageAsset.createMany({
+        data: page.images.map((image) => ({
+          pageId: pageSeo.id,
+          originalUrl: image.src,
+          altText: image.alt,
+          altTextStatus: image.alt === null ? "MISSING" : "REVIEWED",
+          fileName: image.src.split("/").pop(),
+          hasLazyLoading: image.hasLazyLoading,
+        })),
+      });
+    }
   }
 
   const viewportCoverage = pages.filter((p) => p.hasViewportMeta).length;
@@ -138,6 +176,14 @@ export async function processSeoCrawl(job: Job<SeoCrawlJob>) {
       },
       {
         auditRunId,
+        checkType: "CRAWLABILITY",
+        metricName: "www-canonicalization",
+        value: technical.wwwCanonicalized === null ? "unknown" : String(technical.wwwCanonicalized),
+        target: "true",
+        passed: technical.wwwCanonicalized ?? true,
+      },
+      {
+        auditRunId,
         checkType: "MOBILE",
         metricName: "viewport-meta-coverage",
         value: `${viewportCoverage}/${pages.length}`,
@@ -146,6 +192,24 @@ export async function processSeoCrawl(job: Job<SeoCrawlJob>) {
       },
     ],
   });
+
+  const healthyPages = pages.filter((p) => p.statusCode !== null && p.statusCode < 400);
+  const duplicates = await findDuplicateContent(
+    healthyPages.map((p) => ({ url: p.url, bodyText: p.bodyText })),
+    (text) => getAITextProvider().embed(text)
+  );
+  if (duplicates.length > 0) {
+    await prisma.technicalCheck.createMany({
+      data: duplicates.map((pair) => ({
+        auditRunId,
+        checkType: "DUPLICATE_CONTENT",
+        metricName: "near-duplicate pages",
+        value: `${pair.urlA} ~ ${pair.urlB} (${pair.similarity.toFixed(2)})`,
+        target: "< 0.95 similarity",
+        passed: false,
+      })),
+    });
+  }
 
   await getSeoAuditQueue().add("audit", { auditRunId });
 }

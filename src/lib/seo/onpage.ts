@@ -25,6 +25,29 @@ function countSyllables(word: string): number {
   return Math.max(1, count);
 }
 
+/** Percentage of total words that are (part of) the focus keyword phrase. */
+export function computeKeywordDensity(text: string, focusKeyword: string): number {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 0;
+
+  const keywordWords = focusKeyword.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (keywordWords.length === 0) return 0;
+
+  let matches = 0;
+  for (let i = 0; i <= words.length - keywordWords.length; i++) {
+    let isMatch = true;
+    for (let j = 0; j < keywordWords.length; j++) {
+      if (words[i + j] !== keywordWords[j]) {
+        isMatch = false;
+        break;
+      }
+    }
+    if (isMatch) matches += 1;
+  }
+
+  return Math.round((matches / words.length) * 10000) / 100;
+}
+
 export interface EeatChecklist {
   https: boolean;
   hasExternalCitations: boolean;

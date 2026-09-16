@@ -2,6 +2,8 @@ import type { Job } from "bullmq";
 import { prisma } from "@/lib/prisma";
 import type { SeoAuditJob } from "@/lib/queue/queues";
 import type { IssueCategory, IssueSeverity } from "@prisma/client";
+import { checkUrlStructure, checkTrailingSlashConsistency, isContentStale } from "@/lib/seo/technical";
+import { isGenericFileName } from "@/lib/seo/images";
 
 const SEVERITY_WEIGHT: Record<IssueSeverity, number> = {
   CRITICAL: 5,
@@ -27,16 +29,23 @@ export async function processSeoAudit(job: Job<SeoAuditJob>) {
   });
   if (!auditRun) return;
 
-  const [websiteLinks, pageScores, technicalChecks] = await Promise.all([
+  const [websiteLinks, pageScores, technicalChecks, images] = await Promise.all([
     prisma.linkRecord.findMany({ where: { websiteId: auditRun.websiteId } }),
     prisma.pageSEO.findMany({ where: { websiteId: auditRun.websiteId } }),
     prisma.technicalCheck.findMany({ where: { auditRunId } }),
+    prisma.imageAsset.findMany({ where: { page: { websiteId: auditRun.websiteId } } }),
   ]);
+
+  const loadedPages = auditRun.pageCrawls.filter((p) => p.statusCode !== null && p.statusCode < 400);
 
   const issues = [
     ...buildIssues(auditRun.pageCrawls, websiteLinks),
     ...buildReadabilityIssues(pageScores),
     ...buildTechnicalIssues(technicalChecks),
+    ...buildHeadingHierarchyIssues(auditRun.pageCrawls),
+    ...buildImageIssues(images),
+    ...buildUrlStructureIssues(loadedPages.map((p) => p.url)),
+    ...buildFreshnessIssues(loadedPages),
   ];
 
   await prisma.auditIssue.deleteMany({ where: { auditRunId } });
@@ -225,7 +234,7 @@ function buildTechnicalIssues(
         category: "CRAWL",
         severity: "MEDIUM",
         message: `${check.metricName}: ${check.value}.`,
-        fixSuggestion: "Generate and submit an XML sitemap to Google Search Console.",
+        fixSuggestion: crawlabilityFix(check.metricName),
       });
     } else if (check.checkType === "MOBILE") {
       issues.push({
@@ -234,9 +243,27 @@ function buildTechnicalIssues(
         message: `Viewport meta tag coverage: ${check.value}.`,
         fixSuggestion: 'Add <meta name="viewport" content="width=device-width, initial-scale=1"> to every page.',
       });
+    } else if (check.checkType === "DUPLICATE_CONTENT") {
+      issues.push({
+        category: "DUPLICATE_CONTENT",
+        severity: "MEDIUM",
+        message: `${check.metricName}: ${check.value}.`,
+        fixSuggestion: "Differentiate or canonicalize one of the two pages.",
+      });
     }
   }
   return issues;
+}
+
+function crawlabilityFix(metricName: string): string {
+  switch (metricName) {
+    case "sitemap.xml":
+      return "Generate and submit an XML sitemap to Google Search Console.";
+    case "www-canonicalization":
+      return "301-redirect the www/non-www version that isn't canonical to the one that is.";
+    default:
+      return "Review and fix this crawlability check.";
+  }
 }
 
 function securityFix(metricName: string): string {
@@ -252,6 +279,111 @@ function securityFix(metricName: string): string {
     default:
       return "Review and fix this security check.";
   }
+}
+
+function buildHeadingHierarchyIssues(
+  pages: { url: string; h2Count: number; h3Count: number; h4Count: number }[]
+): NewIssue[] {
+  const issues: NewIssue[] = [];
+  for (const page of pages) {
+    if (page.h3Count > 0 && page.h2Count === 0) {
+      issues.push({
+        category: "ON_PAGE",
+        severity: "MEDIUM",
+        pageUrl: page.url,
+        message: "Skipped heading level: H3 used without any H2.",
+        fixSuggestion: "Restructure so H3s sit under an H2, not directly under H1.",
+      });
+    }
+    if (page.h4Count > 0 && page.h3Count === 0) {
+      issues.push({
+        category: "ON_PAGE",
+        severity: "LOW",
+        pageUrl: page.url,
+        message: "Skipped heading level: H4 used without any H3.",
+        fixSuggestion: "Restructure so H4s sit under an H3.",
+      });
+    }
+  }
+  return issues;
+}
+
+function buildImageIssues(
+  images: { originalUrl: string; altText: string | null; altTextStatus: string; fileName: string | null }[]
+): NewIssue[] {
+  const issues: NewIssue[] = [];
+  for (const image of images) {
+    if (image.altTextStatus === "MISSING") {
+      issues.push({
+        category: "IMAGES",
+        severity: "HIGH",
+        message: `Missing alt text: ${image.originalUrl}`,
+        fixSuggestion: "Add descriptive alt text (max 125 characters).",
+      });
+    } else if (image.altText && ["image", "photo", "img"].includes(image.altText.toLowerCase().trim())) {
+      issues.push({
+        category: "IMAGES",
+        severity: "MEDIUM",
+        message: `Generic alt text "${image.altText}": ${image.originalUrl}`,
+        fixSuggestion: "Replace with a specific description of the image content.",
+      });
+    }
+
+    if (image.fileName && isGenericFileName(image.originalUrl)) {
+      issues.push({
+        category: "IMAGES",
+        severity: "MEDIUM",
+        message: `Generic file name: ${image.fileName}`,
+        fixSuggestion: "Rename to a descriptive, hyphenated file name including a relevant keyword.",
+      });
+    }
+  }
+  return issues;
+}
+
+function buildUrlStructureIssues(urls: string[]): NewIssue[] {
+  const issues: NewIssue[] = [];
+
+  for (const url of urls) {
+    const issue = checkUrlStructure(url);
+    if (issue) {
+      issues.push({
+        category: "CRAWL",
+        severity: "LOW",
+        pageUrl: url,
+        message: `URL structure: ${issue.reasons.join(", ")}.`,
+        fixSuggestion: "Use lowercase, hyphen-separated URLs with no query parameters.",
+      });
+    }
+  }
+
+  const trailingSlash = checkTrailingSlashConsistency(urls);
+  if (!trailingSlash.consistent) {
+    issues.push({
+      category: "CRAWL",
+      severity: "LOW",
+      message: `Inconsistent trailing slashes: ${trailingSlash.withSlash} with, ${trailingSlash.withoutSlash} without.`,
+      fixSuggestion: "Pick one pattern (with or without a trailing slash) and 301-redirect the other.",
+    });
+  }
+
+  return issues;
+}
+
+function buildFreshnessIssues(pages: { url: string; lastModified: Date | null }[]): NewIssue[] {
+  const issues: NewIssue[] = [];
+  for (const page of pages) {
+    if (isContentStale(page.lastModified?.toISOString() ?? null)) {
+      issues.push({
+        category: "ON_PAGE",
+        severity: "LOW",
+        pageUrl: page.url,
+        message: "Content hasn't been updated in 6+ months.",
+        fixSuggestion: "Review and refresh the content, or update its publish date if still accurate.",
+      });
+    }
+  }
+  return issues;
 }
 
 function countBy<T>(items: T[], key: (item: T) => string | null): Map<string, number> {

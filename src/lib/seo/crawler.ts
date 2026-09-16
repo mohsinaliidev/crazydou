@@ -12,20 +12,36 @@ export interface CrawledLink {
   status: "OK" | "BROKEN" | "REDIRECT";
 }
 
+export interface HeadingCounts {
+  h1: number;
+  h2: number;
+  h3: number;
+  h4: number;
+  h5: number;
+  h6: number;
+}
+
+export interface CrawledImage {
+  src: string;
+  alt: string | null;
+  hasLazyLoading: boolean;
+}
+
 export interface CrawledPage {
   url: string;
   statusCode: number | null;
   title: string | null;
   metaDescription: string | null;
-  h1Count: number;
+  headings: HeadingCounts;
   wordCount: number;
   bodyText: string;
   canonicalUrl: string | null;
   indexable: boolean;
   hasViewportMeta: boolean;
+  lastModified: string | null;
   crawlDepth: number;
   links: CrawledLink[];
-  imageIssues: { src: string; missingAlt: boolean }[];
+  images: CrawledImage[];
 }
 
 export interface SiteTechnicalSignals {
@@ -37,6 +53,8 @@ export interface SiteTechnicalSignals {
     xContentTypeOptions: boolean;
     xFrameOptions: boolean;
   };
+  /** true if www and non-www both resolve to the same canonical version */
+  wwwCanonicalized: boolean | null;
 }
 
 export interface CrawlResult {
@@ -139,7 +157,32 @@ async function gatherSiteTechnicalSignals(origin: string): Promise<SiteTechnical
     // leave defaults (all false) if the homepage can't be re-fetched
   }
 
-  return { usesHttps, httpRedirectsToHttps, hasSitemap, homepageSecurityHeaders };
+  let wwwCanonicalized: boolean | null = null;
+  try {
+    const url = new URL(origin);
+    const altHost = url.hostname.startsWith("www.")
+      ? url.hostname.slice(4)
+      : `www.${url.hostname}`;
+    const altOrigin = `${url.protocol}//${altHost}`;
+    const response = await timedFetch(altOrigin);
+    const finalHost = new URL(response.url).hostname;
+    wwwCanonicalized = finalHost === url.hostname;
+  } catch {
+    wwwCanonicalized = null; // the alternate host doesn't resolve at all — not necessarily a problem
+  }
+
+  return {
+    usesHttps,
+    httpRedirectsToHttps,
+    hasSitemap,
+    homepageSecurityHeaders,
+    wwwCanonicalized,
+  };
+}
+
+/** Exported for on-demand single-page analysis (link suggestions, FAQ generation) outside a full crawl. */
+export async function fetchSinglePage(url: string): Promise<CrawledPage> {
+  return fetchAndParsePage(url, 0, new URL(url).origin);
 }
 
 async function fetchAndParsePage(
@@ -162,7 +205,14 @@ async function fetchAndParsePage(
 
     const title = $("title").first().text().trim() || null;
     const metaDescription = $('meta[name="description"]').attr("content")?.trim() || null;
-    const h1Count = $("h1").length;
+    const headings: HeadingCounts = {
+      h1: $("h1").length,
+      h2: $("h2").length,
+      h3: $("h3").length,
+      h4: $("h4").length,
+      h5: $("h5").length,
+      h6: $("h6").length,
+    };
     const metaRobots = $('meta[name="robots"]').attr("content")?.toLowerCase() ?? "";
     const indexable = !metaRobots.includes("noindex") && !xRobotsTag.toLowerCase().includes("noindex");
 
@@ -171,6 +221,8 @@ async function fetchAndParsePage(
 
     const viewportContent = $('meta[name="viewport"]').attr("content") ?? "";
     const hasViewportMeta = viewportContent.includes("width=device-width");
+
+    const lastModified = response.headers.get("last-modified");
 
     $("script, style, nav, footer").remove();
     const bodyText = $("body").text().replace(/\s+/g, " ").trim();
@@ -195,12 +247,17 @@ async function fetchAndParsePage(
       });
     });
 
-    const imageIssues: { src: string; missingAlt: boolean }[] = [];
+    const images: CrawledImage[] = [];
     $("img").each((_, el) => {
       const src = $(el).attr("src");
       if (!src) return;
       const alt = $(el).attr("alt");
-      imageIssues.push({ src: resolveUrl(src, url) ?? src, missingAlt: alt === undefined });
+      const loading = $(el).attr("loading");
+      images.push({
+        src: resolveUrl(src, url) ?? src,
+        alt: alt === undefined ? null : alt,
+        hasLazyLoading: loading === "lazy",
+      });
     });
 
     return {
@@ -208,15 +265,16 @@ async function fetchAndParsePage(
       statusCode,
       title,
       metaDescription,
-      h1Count,
+      headings,
       wordCount,
       bodyText,
       canonicalUrl,
       indexable,
       hasViewportMeta,
+      lastModified,
       crawlDepth: depth,
       links,
-      imageIssues,
+      images,
     };
   } catch {
     return emptyPage(url, null, depth);
@@ -229,15 +287,16 @@ function emptyPage(url: string, statusCode: number | null, depth: number): Crawl
     statusCode,
     title: null,
     metaDescription: null,
-    h1Count: 0,
+    headings: { h1: 0, h2: 0, h3: 0, h4: 0, h5: 0, h6: 0 },
     wordCount: 0,
     bodyText: "",
     canonicalUrl: null,
     indexable: false,
     hasViewportMeta: false,
+    lastModified: null,
     crawlDepth: depth,
     links: [],
-    imageIssues: [],
+    images: [],
   };
 }
 

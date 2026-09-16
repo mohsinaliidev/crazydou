@@ -289,18 +289,24 @@ model AuditRun {
 }
 
 model PageCrawl {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   auditRunId      String
   url             String
   statusCode      Int?
   title           String?
   metaDescription String?
-  h1Count         Int      @default(0)
-  wordCount       Int      @default(0)
+  h1Count         Int       @default(0)
+  h2Count         Int       @default(0)
+  h3Count         Int       @default(0)
+  h4Count         Int       @default(0)
+  h5Count         Int       @default(0)
+  h6Count         Int       @default(0)
+  wordCount       Int       @default(0)
   canonicalUrl    String?
-  indexable       Boolean  @default(true)
-  crawlDepth      Int      @default(0)
-  crawledAt       DateTime @default(now())
+  indexable       Boolean   @default(true)
+  lastModified    DateTime?
+  crawlDepth      Int       @default(0)
+  crawledAt       DateTime  @default(now())
 
   auditRun AuditRun @relation(fields: [auditRunId], references: [id], onDelete: Cascade)
 
@@ -426,6 +432,7 @@ model PageSEO {
   id                  String   @id @default(cuid())
   websiteId           String
   url                 String
+  focusKeyword        String?
   titleVariants       String[]
   descriptionVariants String[]
   selectedTitle       String?
