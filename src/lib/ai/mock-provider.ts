@@ -29,10 +29,16 @@ export class MockProvider implements AITextProvider, AIImageProvider, AIVoicePro
   }
 
   async embed(text: string): Promise<number[]> {
-    // Deterministic pseudo-embedding so similarity code can be exercised in dev.
-    const vector = new Array(16).fill(0);
-    for (let i = 0; i < text.length; i++) {
-      vector[i % vector.length] += text.charCodeAt(i);
+    // Feature-hashed bag-of-words: no semantic understanding (won't know
+    // "lawyer" and "attorney" are related), but unlike a character-level
+    // histogram it actually separates texts with different vocabulary,
+    // which is what keyword-clustering code needs to be testable before
+    // Ollama provides real embeddings.
+    const dimensions = 64;
+    const vector = new Array(dimensions).fill(0);
+    const words = text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+    for (const word of words) {
+      vector[hashString(word) % dimensions] += 1;
     }
     const norm = Math.sqrt(vector.reduce((sum, v) => sum + v * v, 0)) || 1;
     return vector.map((v) => v / norm);
@@ -45,4 +51,12 @@ export class MockProvider implements AITextProvider, AIImageProvider, AIVoicePro
   async generateVoice(text: string): Promise<VoiceGenerationResult> {
     return { url: `mock://voice/${encodeURIComponent(text.slice(0, 40))}` };
   }
+}
+
+function hashString(value: string): number {
+  let hash = 0;
+  for (let i = 0; i < value.length; i++) {
+    hash = (hash * 31 + value.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
 }

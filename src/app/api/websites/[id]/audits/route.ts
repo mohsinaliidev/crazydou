@@ -1,15 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth/session";
-import { handleRouteError, NotFoundError } from "@/lib/api/errors";
+import { handleRouteError } from "@/lib/api/errors";
 import { getSeoCrawlQueue } from "@/lib/queue/queues";
-
-async function assertWebsiteOwnership(userId: string, websiteId: string) {
-  const website = await prisma.website.findFirst({ where: { id: websiteId, userId } });
-  if (!website) {
-    throw new NotFoundError("Website not found");
-  }
-}
+import { assertWebsiteOwnership } from "@/lib/api/website-ownership";
 
 export async function GET(
   _request: Request,

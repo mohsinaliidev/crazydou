@@ -19,16 +19,30 @@ export interface CrawledPage {
   metaDescription: string | null;
   h1Count: number;
   wordCount: number;
+  bodyText: string;
   canonicalUrl: string | null;
   indexable: boolean;
+  hasViewportMeta: boolean;
   crawlDepth: number;
   links: CrawledLink[];
   imageIssues: { src: string; missingAlt: boolean }[];
 }
 
+export interface SiteTechnicalSignals {
+  usesHttps: boolean;
+  httpRedirectsToHttps: boolean | null;
+  hasSitemap: boolean;
+  homepageSecurityHeaders: {
+    strictTransportSecurity: boolean;
+    xContentTypeOptions: boolean;
+    xFrameOptions: boolean;
+  };
+}
+
 export interface CrawlResult {
   pages: CrawledPage[];
   externalLinks: CrawledLink[];
+  technical: SiteTechnicalSignals;
 }
 
 /**
@@ -82,7 +96,50 @@ export async function crawlWebsite(
     })
   );
 
-  return { pages, externalLinks };
+  const technical = await gatherSiteTechnicalSignals(origin);
+
+  return { pages, externalLinks, technical };
+}
+
+async function gatherSiteTechnicalSignals(origin: string): Promise<SiteTechnicalSignals> {
+  const usesHttps = origin.startsWith("https://");
+
+  let httpRedirectsToHttps: boolean | null = null;
+  if (usesHttps) {
+    try {
+      const httpUrl = origin.replace(/^https:\/\//, "http://");
+      const response = await timedFetch(httpUrl);
+      httpRedirectsToHttps = response.url.startsWith("https://");
+    } catch {
+      httpRedirectsToHttps = null; // couldn't verify (e.g. no plain-HTTP listener)
+    }
+  }
+
+  let hasSitemap = false;
+  try {
+    const response = await timedFetch(`${origin}/sitemap.xml`);
+    hasSitemap = response.ok;
+  } catch {
+    hasSitemap = false;
+  }
+
+  const homepageSecurityHeaders = {
+    strictTransportSecurity: false,
+    xContentTypeOptions: false,
+    xFrameOptions: false,
+  };
+  try {
+    const response = await timedFetch(origin);
+    homepageSecurityHeaders.strictTransportSecurity = response.headers.has(
+      "strict-transport-security"
+    );
+    homepageSecurityHeaders.xContentTypeOptions = response.headers.has("x-content-type-options");
+    homepageSecurityHeaders.xFrameOptions = response.headers.has("x-frame-options");
+  } catch {
+    // leave defaults (all false) if the homepage can't be re-fetched
+  }
+
+  return { usesHttps, httpRedirectsToHttps, hasSitemap, homepageSecurityHeaders };
 }
 
 async function fetchAndParsePage(
@@ -111,6 +168,9 @@ async function fetchAndParsePage(
 
     const canonicalHref = $('link[rel="canonical"]').attr("href");
     const canonicalUrl = canonicalHref ? resolveUrl(canonicalHref, url) : null;
+
+    const viewportContent = $('meta[name="viewport"]').attr("content") ?? "";
+    const hasViewportMeta = viewportContent.includes("width=device-width");
 
     $("script, style, nav, footer").remove();
     const bodyText = $("body").text().replace(/\s+/g, " ").trim();
@@ -150,8 +210,10 @@ async function fetchAndParsePage(
       metaDescription,
       h1Count,
       wordCount,
+      bodyText,
       canonicalUrl,
       indexable,
+      hasViewportMeta,
       crawlDepth: depth,
       links,
       imageIssues,
@@ -169,8 +231,10 @@ function emptyPage(url: string, statusCode: number | null, depth: number): Crawl
     metaDescription: null,
     h1Count: 0,
     wordCount: 0,
+    bodyText: "",
     canonicalUrl: null,
     indexable: false,
+    hasViewportMeta: false,
     crawlDepth: depth,
     links: [],
     imageIssues: [],

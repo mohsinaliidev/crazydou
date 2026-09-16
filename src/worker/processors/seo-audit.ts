@@ -27,11 +27,17 @@ export async function processSeoAudit(job: Job<SeoAuditJob>) {
   });
   if (!auditRun) return;
 
-  const websiteLinks = await prisma.linkRecord.findMany({
-    where: { websiteId: auditRun.websiteId },
-  });
+  const [websiteLinks, pageScores, technicalChecks] = await Promise.all([
+    prisma.linkRecord.findMany({ where: { websiteId: auditRun.websiteId } }),
+    prisma.pageSEO.findMany({ where: { websiteId: auditRun.websiteId } }),
+    prisma.technicalCheck.findMany({ where: { auditRunId } }),
+  ]);
 
-  const issues = buildIssues(auditRun.pageCrawls, websiteLinks);
+  const issues = [
+    ...buildIssues(auditRun.pageCrawls, websiteLinks),
+    ...buildReadabilityIssues(pageScores),
+    ...buildTechnicalIssues(technicalChecks),
+  ];
 
   await prisma.auditIssue.deleteMany({ where: { auditRunId } });
   if (issues.length > 0) {
@@ -179,6 +185,73 @@ function buildIssues(
   }
 
   return issues;
+}
+
+function buildReadabilityIssues(
+  pages: { url: string; readabilityScore: unknown }[]
+): NewIssue[] {
+  const issues: NewIssue[] = [];
+  for (const page of pages) {
+    const score = page.readabilityScore === null ? null : Number(page.readabilityScore);
+    if (score !== null && score < 50) {
+      issues.push({
+        category: "ON_PAGE",
+        severity: "MEDIUM",
+        pageUrl: page.url,
+        message: `Low readability score (${score}/100, Flesch Reading Ease).`,
+        fixSuggestion: "Shorten sentences and use simpler words — target 60-70.",
+      });
+    }
+  }
+  return issues;
+}
+
+function buildTechnicalIssues(
+  checks: { checkType: string; metricName: string; passed: boolean; value: string | null }[]
+): NewIssue[] {
+  const issues: NewIssue[] = [];
+  for (const check of checks) {
+    if (check.passed) continue;
+
+    if (check.checkType === "SECURITY") {
+      issues.push({
+        category: "SECURITY",
+        severity: check.metricName === "https" ? "CRITICAL" : "MEDIUM",
+        message: `Failed security check: ${check.metricName} (got "${check.value}").`,
+        fixSuggestion: securityFix(check.metricName),
+      });
+    } else if (check.checkType === "CRAWLABILITY") {
+      issues.push({
+        category: "CRAWL",
+        severity: "MEDIUM",
+        message: `${check.metricName}: ${check.value}.`,
+        fixSuggestion: "Generate and submit an XML sitemap to Google Search Console.",
+      });
+    } else if (check.checkType === "MOBILE") {
+      issues.push({
+        category: "MOBILE",
+        severity: "HIGH",
+        message: `Viewport meta tag coverage: ${check.value}.`,
+        fixSuggestion: 'Add <meta name="viewport" content="width=device-width, initial-scale=1"> to every page.',
+      });
+    }
+  }
+  return issues;
+}
+
+function securityFix(metricName: string): string {
+  switch (metricName) {
+    case "https":
+      return "Serve the site over HTTPS with a valid SSL certificate.";
+    case "http-to-https-redirect":
+      return "301-redirect all HTTP requests to HTTPS.";
+    case "strict-transport-security-header":
+      return "Add a Strict-Transport-Security response header (HSTS).";
+    case "x-content-type-options-header":
+      return "Add an X-Content-Type-Options: nosniff response header.";
+    default:
+      return "Review and fix this security check.";
+  }
 }
 
 function countBy<T>(items: T[], key: (item: T) => string | null): Map<string, number> {
