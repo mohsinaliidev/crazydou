@@ -46,7 +46,7 @@ services:
       - "127.0.0.1:6379:6379" # not public — local-only
 
   minio:
-    image: minio/minio:latest
+    image: quay.io/minio/minio:latest # Docker Hub pulled minio/minio; quay.io is MinIO's own mirror
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
