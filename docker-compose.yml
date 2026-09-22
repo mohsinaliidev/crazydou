@@ -7,7 +7,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000" # public traffic goes through Caddy; this is for host-local debugging only
     env_file: .env
     depends_on:
       - postgres
@@ -29,13 +29,13 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: crazydou
-      POSTGRES_PASSWORD: crazydou
-      POSTGRES_DB: crazydou
+      POSTGRES_USER: ${POSTGRES_USER:-crazydou}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-crazydou}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432" # not public — local-only, for psql/tunneled debugging
 
   redis:
     image: redis:7-alpine
@@ -43,20 +43,20 @@ services:
     volumes:
       - redis-data:/data
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379" # not public — local-only
 
   minio:
     image: minio/minio:latest
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: crazydou
-      MINIO_ROOT_PASSWORD: crazydou-secret
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-crazydou}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
     volumes:
       - minio-data:/data
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000" # not public — the app reaches MinIO over the internal network
+      - "127.0.0.1:9001:9001" # console — access via SSH tunnel
 
   ollama:
     image: ollama/ollama:latest
@@ -64,7 +64,7 @@ services:
     volumes:
       - ollama-data:/root/.ollama
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434" # not public — the app/worker reach Ollama over the internal network
     # GPU passthrough (uncomment once the VPS's GPU availability is confirmed):
     # deploy:
     #   resources:
