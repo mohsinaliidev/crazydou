@@ -1,0 +1,49 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireUserId } from "@/lib/auth/session";
+import { keywordCreateSchema } from "@/lib/validation/schemas";
+import { handleRouteError } from "@/lib/api/errors";
+import { assertWebsiteOwnership } from "@/lib/api/website-ownership";
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const userId = await requireUserId();
+    const { id: websiteId } = await params;
+    await assertWebsiteOwnership(userId, websiteId);
+
+    const keywords = await prisma.keyword.findMany({
+      where: { websiteId },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return NextResponse.json({ keywords });
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const userId = await requireUserId();
+    const { id: websiteId } = await params;
+    await assertWebsiteOwnership(userId, websiteId);
+
+    const body = keywordCreateSchema.parse(await request.json());
+
+    const keyword = await prisma.keyword.upsert({
+      where: { websiteId_term: { websiteId, term: body.term } },
+      create: { ...body, websiteId },
+      update: { source: body.source },
+    });
+
+    return NextResponse.json({ keyword }, { status: 201 });
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}

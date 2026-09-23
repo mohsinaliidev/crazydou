@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
 import { AiDrawer } from "@/components/layout/ai-drawer";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { MobileBottomNav, MobileNavSheet } from "@/components/layout/mobile-nav";
@@ -10,7 +12,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function AppLayout({ children }: { children: ReactNode }) {
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  const session = await auth();
+  if (!session?.user) {
+    redirect("/login");
+  }
+
   return (
     <div className="flex h-dvh w-full overflow-hidden">
       <Sidebar />
