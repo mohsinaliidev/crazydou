@@ -1,9 +1,7 @@
-# Replace with your real domain once DNS points at the KVM 8 box.
-# Caddy issues and renews the TLS certificate automatically via Let's Encrypt.
-:80 {
+# Temporary domain via sslip.io (free wildcard DNS -> the box's own IP),
+# so Caddy can issue a real Let's Encrypt certificate without owning a
+# domain yet. Swap this for a real domain later — just change the line
+# below and Caddy re-issues the cert automatically on next reload.
+187.127.124.135.sslip.io {
 	reverse_proxy app:3000
 }
-
-# example.com {
-# 	reverse_proxy app:3000
-# }
