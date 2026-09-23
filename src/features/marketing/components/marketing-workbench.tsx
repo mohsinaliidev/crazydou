@@ -17,7 +17,7 @@ import {
   Target,
   Users,
 } from "lucide-react";
-import { BarChart, ChartCard, RingChart } from "@/components/ui/chart-card";
+import { BarChart, ChartCard } from "@/components/ui/chart-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -29,6 +29,13 @@ import { Sparkline } from "@/components/shared/sparkline";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { useComposeFlow } from "@/features/workflows/api/hooks";
 import { useMarketingWorkspace } from "@/features/marketing/api/hooks";
+import {
+  useGenerateCaption,
+  useContentItem,
+  useCompetitors,
+  useAddCompetitor,
+  useRemoveCompetitor,
+} from "@/features/marketing/api/real-hooks";
 import { cn } from "@/lib/utils";
 import type { ContentStatus, MarketingWorkspace, SocialAccountRecord } from "@/types";
 
@@ -97,7 +104,7 @@ export function MarketingWorkbench({ view }: { view: MarketingWorkbenchView }) {
     marketing: <MarketingCommandCenter data={data} />,
     social: <SocialStudio data={data} />,
     creator: <CreatorStudio data={data} />,
-    competitors: <CompetitorStudio data={data} />,
+    competitors: <CompetitorStudio />,
     captions: <CaptionStudio />,
     voice: <VoiceStudio />,
     strategy: <StrategyStudio />,
@@ -289,50 +296,126 @@ function CreatorStudio({ data }: { data: MarketingWorkspace }) {
   );
 }
 
-function CompetitorStudio({ data }: { data: MarketingWorkspace }) {
+function CompetitorStudio() {
+  const { data: competitors = [], isLoading } = useCompetitors();
+  const addCompetitor = useAddCompetitor();
+  const removeCompetitor = useRemoveCompetitor();
+  const [brandName, setBrandName] = useState("");
+
+  function handleAdd() {
+    if (!brandName.trim()) return;
+    addCompetitor.mutate(
+      { brandName: brandName.trim(), platform: "INSTAGRAM" },
+      { onSuccess: () => setBrandName("") }
+    );
+  }
+
   return (
-    <StudioFrame title="Competitor Intelligence" description="Track competitors across websites, social accounts, content frequency, engagement, and strategic openings." action={<Button variant="outline" className="gap-1.5"><Plus className="size-3.5" /> Add competitor</Button>}>
-      <div className="grid gap-4 lg:grid-cols-3">
-        {data.competitors.map((competitor) => (
-          <Panel key={competitor.id} title={competitor.name}>
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">{competitor.website} - {competitor.socialAccounts.join(", ")}</p>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">Similarity</span>
-                <RingChart percent={competitor.similarityScore} label="match" className="size-20" />
+    <StudioFrame
+      title="Competitor Intelligence"
+      description="Track brands you're watching — manually flagged, not auto-scraped (no free unlimited competitor-data source exists)."
+      action={
+        <div className="flex items-center gap-1.5">
+          <Input
+            value={brandName}
+            onChange={(e) => setBrandName(e.target.value)}
+            placeholder="Brand name"
+            className="h-8 w-40"
+          />
+          <Button
+            variant="outline"
+            className="gap-1.5"
+            onClick={handleAdd}
+            disabled={addCompetitor.isPending || !brandName.trim()}
+          >
+            <Plus className="size-3.5" /> Add competitor
+          </Button>
+        </div>
+      }
+    >
+      {isLoading ? (
+        <div className="flex items-center justify-center py-10">
+          <Loader2 className="size-5 animate-spin text-muted-foreground" />
+        </div>
+      ) : competitors.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          No competitors tracked yet — add one above.
+        </p>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-3">
+          {competitors.map((competitor) => (
+            <Panel key={competitor.id} title={competitor.brandName}>
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">{competitor.platform}</p>
+                <p className="text-sm">{competitor.followers.toLocaleString()} followers</p>
+                <p className="text-sm text-muted-foreground">Engagement: {competitor.engagement}</p>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => removeCompetitor.mutate(competitor.id)}
+                  className="mt-2"
+                >
+                  Remove
+                </Button>
               </div>
-              <p className="text-sm">{competitor.contentFrequency}</p>
-              <p className="text-sm text-muted-foreground">{competitor.engagement}</p>
-              <ul className="space-y-1">{competitor.opportunities.map((item) => <li key={item} className="text-xs text-muted-foreground">- {item}</li>)}</ul>
-            </div>
-          </Panel>
-        ))}
-      </div>
-      <ChartCard title="Content similarity map" description="Lower is more differentiated">
-        <BarChart data={data.competitors.map((item) => ({ label: item.name.split(" ")[0], value: item.similarityScore }))} barClassName="bg-warning/70" />
-      </ChartCard>
+            </Panel>
+          ))}
+        </div>
+      )}
     </StudioFrame>
   );
 }
 
 function CaptionStudio() {
   const [topic, setTopic] = useState("AI marketing workflow for agencies");
-  const captions = ["Professional", "Educational", "Sales", "Witty"].map((tone, index) => ({
-    tone,
-    text: `${tone}: ${topic} becomes easier when strategy, content, approvals, and reporting live in one operating system.`,
-    score: 81 + index * 3,
-  }));
+  const [contentId, setContentId] = useState<string | null>(null);
+  const generate = useGenerateCaption();
+  const { data: content } = useContentItem(contentId);
+
+  const caption = content?.captions[0];
+  const isGenerating = generate.isPending || (Boolean(contentId) && content?.status !== "PENDING_REVIEW" && content?.status !== "FAILED");
+
+  function handleGenerate() {
+    generate.mutate(topic, { onSuccess: (result) => setContentId(result.id) });
+  }
+
   return (
-    <StudioFrame title="Caption and Hashtag Engine" description="Generate platform-aware captions, hashtags, and predicted engagement scores.">
+    <StudioFrame
+      title="Caption and Hashtag Engine"
+      description="Generated by your self-hosted Ollama model — not a template."
+    >
       <Panel title="Prompt">
-        <div className="grid gap-2 sm:grid-cols-[1fr_160px_160px]">
+        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
           <Input value={topic} onChange={(event) => setTopic(event.target.value)} />
-          <Input defaultValue="LinkedIn" />
-          <Input defaultValue="Marketing leaders" />
+          <Button onClick={handleGenerate} disabled={isGenerating || !topic.trim()} className="gap-1.5">
+            {isGenerating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+            Generate
+          </Button>
         </div>
       </Panel>
-      <div className="grid gap-4 lg:grid-cols-4">{captions.map((item) => <Panel key={item.tone} title={item.tone}><p className="text-sm text-muted-foreground">{item.text}</p><StatusBadge label={`${item.score}% predicted`} tone="success" className="mt-3" /></Panel>)}</div>
-      <Panel title="Hashtags"><div className="flex flex-wrap gap-2">{["#MarketingAI", "#GrowthOps", "#ContentStrategy", "#SocialMedia", "#B2BMarketing", "#Automation"].map((tag) => <StatusBadge key={tag} label={tag} tone="info" />)}</div></Panel>
+
+      {content?.status === "FAILED" && (
+        <p className="text-sm text-destructive">Generation failed — try again.</p>
+      )}
+
+      {caption ? (
+        <Panel title="Caption">
+          <p className="text-sm whitespace-pre-wrap">{caption.text}</p>
+          {caption.hashtags.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {caption.hashtags.map((tag) => (
+                <StatusBadge key={tag} label={tag} tone="info" />
+              ))}
+            </div>
+          )}
+        </Panel>
+      ) : isGenerating ? (
+        <Panel title="Caption">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" /> Generating…
+          </div>
+        </Panel>
+      ) : null}
     </StudioFrame>
   );
 }
