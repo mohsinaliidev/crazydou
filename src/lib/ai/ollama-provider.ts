@@ -1,4 +1,15 @@
-import type { AITextProvider, TextGenerationOptions, TextGenerationResult } from "./types";
+import type {
+  AITextProvider,
+  ChatMessageInput,
+  TextGenerationOptions,
+  TextGenerationResult,
+} from "./types";
+
+// Ollama unloads a model from memory after this long idle (default: 5m),
+// and reloading a model on CPU is a real, felt delay (tens of seconds) —
+// keeping it resident makes the chat UI feel responsive after the first
+// message. Raise further if RAM allows more than one model resident.
+const KEEP_ALIVE = "30m";
 
 /**
  * Talks to a self-hosted Ollama instance (https://github.com/ollama/ollama).
@@ -23,6 +34,7 @@ export class OllamaProvider implements AITextProvider {
         model: opts?.model ?? this.defaultModel,
         prompt: buildPrompt(prompt, opts?.purpose),
         stream: false,
+        keep_alive: KEEP_ALIVE,
       }),
     });
 
@@ -47,6 +59,44 @@ export class OllamaProvider implements AITextProvider {
 
     const data = (await res.json()) as { embedding: number[] };
     return data.embedding;
+  }
+
+  async *chatStream(messages: ChatMessageInput[]): AsyncIterable<string> {
+    const res = await fetch(`${this.baseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: this.defaultModel,
+        messages,
+        stream: true,
+        keep_alive: KEEP_ALIVE,
+      }),
+    });
+
+    if (!res.ok || !res.body) {
+      throw new Error(`Ollama chat failed: ${res.status} ${await res.text()}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? ""; // last line may be incomplete — keep for next read
+
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const chunk = JSON.parse(line) as { message?: { content: string }; done: boolean };
+        if (chunk.message?.content) {
+          yield chunk.message.content;
+        }
+      }
+    }
   }
 }
 

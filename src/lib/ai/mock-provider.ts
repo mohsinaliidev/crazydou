@@ -2,6 +2,7 @@ import type {
   AIImageProvider,
   AITextProvider,
   AIVoiceProvider,
+  ChatMessageInput,
   ImageGenerationResult,
   TextGenerationOptions,
   TextGenerationResult,
@@ -42,6 +43,16 @@ export class MockProvider implements AITextProvider, AIImageProvider, AIVoicePro
     }
     const norm = Math.sqrt(vector.reduce((sum, v) => sum + v * v, 0)) || 1;
     return vector.map((v) => v / norm);
+  }
+
+  async *chatStream(messages: ChatMessageInput[]): AsyncIterable<string> {
+    const lastUserMessage = [...messages].reverse().find((m) => m.role === "user");
+    const words = `[mock reply] You said: "${lastUserMessage?.content ?? ""}" — real answers arrive once Ollama is the active provider.`.split(
+      " "
+    );
+    for (const word of words) {
+      yield `${word} `;
+    }
   }
 
   async generateImage(prompt: string): Promise<ImageGenerationResult> {

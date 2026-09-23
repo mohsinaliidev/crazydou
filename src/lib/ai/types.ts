@@ -26,10 +26,17 @@ export interface VoiceGenerationResult {
   url: string;
 }
 
+export interface ChatMessageInput {
+  role: "user" | "assistant";
+  content: string;
+}
+
 export interface AITextProvider {
   readonly name: string;
   generateText(prompt: string, opts?: TextGenerationOptions): Promise<TextGenerationResult>;
   embed(text: string): Promise<number[]>;
+  /** Yields response text incrementally, for a live-typing chat UI. */
+  chatStream(messages: ChatMessageInput[]): AsyncIterable<string>;
 }
 
 export interface AIImageProvider {
