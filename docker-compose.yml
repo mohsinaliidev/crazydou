@@ -74,6 +74,15 @@ services:
     #           count: all
     #           capabilities: [gpu]
 
+  tts:
+    build:
+      context: ./services/tts
+    restart: unless-stopped
+    volumes:
+      - tts-voices:/voices
+    ports:
+      - "127.0.0.1:5002:5002" # not public — the app/worker reach it over the internal network
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -91,4 +100,5 @@ volumes:
   redis-data:
   minio-data:
   ollama-data:
+  tts-voices:
   caddy-data:

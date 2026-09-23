@@ -3,5 +3,14 @@
 # domain yet. Swap this for a real domain later — just change the line
 # below and Caddy re-issues the cert automatically on next reload.
 187.127.124.135.sslip.io {
-	reverse_proxy app:3000
+	# Generated media (voice-overs, images) lives in MinIO, which isn't
+	# publicly exposed on its own port — this gives it a real HTTPS URL
+	# under the same domain instead of opening another port.
+	handle_path /media/* {
+		reverse_proxy minio:9000
+	}
+
+	handle {
+		reverse_proxy app:3000
+	}
 }

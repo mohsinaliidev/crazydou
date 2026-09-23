@@ -152,6 +152,78 @@ export function buildBreadcrumbSchema(input: { items: { name: string; url: strin
   };
 }
 
+export function buildProductSchema(input: {
+  name: string;
+  imageUrl?: string;
+  description?: string;
+  sku?: string;
+  brandName?: string;
+  priceCurrency?: string;
+  price?: number;
+  availability?: "InStock" | "OutOfStock" | "PreOrder";
+}): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: input.name,
+    ...(input.imageUrl ? { image: [input.imageUrl] } : {}),
+    ...(input.description ? { description: input.description } : {}),
+    ...(input.sku ? { sku: input.sku } : {}),
+    ...(input.brandName ? { brand: { "@type": "Brand", name: input.brandName } } : {}),
+    ...(input.price !== undefined
+      ? {
+          offers: {
+            "@type": "Offer",
+            priceCurrency: input.priceCurrency ?? "USD",
+            price: input.price,
+            availability: `https://schema.org/${input.availability ?? "InStock"}`,
+          },
+        }
+      : {}),
+  };
+}
+
+export function buildReviewSchema(input: {
+  itemName: string;
+  itemType?: string;
+  ratingValue: number;
+  bestRating?: number;
+  reviewCount: number;
+  authorName?: string;
+}): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Review",
+    itemReviewed: { "@type": input.itemType ?? "Product", name: input.itemName },
+    reviewRating: {
+      "@type": "Rating",
+      ratingValue: input.ratingValue,
+      bestRating: input.bestRating ?? 5,
+    },
+    ...(input.authorName ? { author: { "@type": "Person", name: input.authorName } } : {}),
+  };
+}
+
+export function buildAggregateRatingSchema(input: {
+  itemName: string;
+  itemType?: string;
+  ratingValue: number;
+  reviewCount: number;
+  bestRating?: number;
+}): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: input.itemName,
+    aggregateRating: {
+      "@type": "AggregateRating",
+      ratingValue: input.ratingValue,
+      reviewCount: input.reviewCount,
+      bestRating: input.bestRating ?? 5,
+    },
+  };
+}
+
 export function buildServiceSchema(input: {
   name: string;
   providerName: string;
