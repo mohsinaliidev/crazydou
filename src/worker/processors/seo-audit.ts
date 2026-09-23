@@ -55,7 +55,7 @@ export async function processSeoAudit(job: Job<SeoAuditJob>) {
     });
   }
 
-  const healthScore = computeHealthScore(issues);
+  const healthScore = computeHealthScore(issues, loadedPages.length);
 
   await prisma.auditRun.update({
     where: { id: auditRunId },
@@ -461,7 +461,15 @@ function countBy<T>(items: T[], key: (item: T) => string | null): Map<string, nu
   return counts;
 }
 
-function computeHealthScore(issues: NewIssue[]): number {
+// Found live: a flat penalty sum bottoms out at 0 for almost any real
+// multi-page site — 25 pages each missing a meta description (a single
+// MEDIUM issue apiece) already exceeds the 100-point budget on its own,
+// scoring a moderately-issued site identically to a catastrophically
+// broken one. Normalizing by page count keeps the score meaningful
+// regardless of how many pages were crawled — average issue severity
+// per page, not total issue count, is what should drive the score.
+function computeHealthScore(issues: NewIssue[], pageCount: number): number {
   const penalty = issues.reduce((sum, issue) => sum + SEVERITY_WEIGHT[issue.severity], 0);
-  return Math.max(0, Math.min(100, Math.round(100 - penalty)));
+  const avgPenaltyPerPage = penalty / Math.max(1, pageCount);
+  return Math.max(0, Math.min(100, Math.round(100 - avgPenaltyPerPage * 7)));
 }
