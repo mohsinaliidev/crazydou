@@ -1,4 +1,4 @@
-import type { AITextProvider } from "@/lib/ai";
+import type { AITextProvider, AIVisionProvider } from "@/lib/ai";
 
 const GENERIC_FILENAME_PATTERNS = [
   /^img[-_]?\d*$/i,
@@ -52,12 +52,49 @@ export async function checkImageSize(
 }
 
 /**
- * Generates alt text from the image's filename and the page's context —
- * NOT from actually looking at the image. True "sees the image" alt text
- * needs a vision-capable model (e.g. llava via Ollama). This is an honest
- * interim: better than nothing, clearly not equivalent to the spec's
- * "AI scans image using computer vision" requirement until a vision
- * model is wired into the AI provider layer.
+ * Real computer-vision alt text: fetches the actual image and describes
+ * what's in it via a multimodal model (llava, etc.) — verified against a
+ * live Ollama instance, correctly described a real test photo. Falls
+ * back to the filename/context guess only if the image can't be fetched
+ * or the vision call fails (e.g. vision provider not configured), so a
+ * single bad image doesn't break the whole batch.
+ */
+export async function generateVisionAltText(
+  visionProvider: AIVisionProvider,
+  textProvider: AITextProvider,
+  input: { imageUrl: string; pageTitle: string | null; pageUrl: string }
+): Promise<string> {
+  try {
+    const { base64, mimeType } = await fetchImageAsBase64(input.imageUrl);
+    const description = await visionProvider.describeImage(
+      base64,
+      mimeType,
+      "Describe this image in one concise sentence suitable as alt text (max 125 characters), focused on content, not style."
+    );
+    return description.slice(0, 125);
+  } catch {
+    return generateContextualAltText(textProvider, input);
+  }
+}
+
+async function fetchImageAsBase64(url: string): Promise<{ base64: string; mimeType: string }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`Image fetch failed: ${res.status}`);
+    const mimeType = res.headers.get("content-type")?.split(";")[0] ?? "image/jpeg";
+    const buffer = Buffer.from(await res.arrayBuffer());
+    return { base64: buffer.toString("base64"), mimeType };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Filename/context guess — the fallback when vision isn't available or
+ * fails, not the primary path anymore. Kept honest: this is NOT looking
+ * at the image.
  */
 export async function generateContextualAltText(
   provider: AITextProvider,

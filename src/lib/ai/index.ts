@@ -1,14 +1,16 @@
 import { MockProvider } from "./mock-provider";
 import { OllamaProvider } from "./ollama-provider";
+import { OllamaVisionProvider } from "./ollama-vision-provider";
 import { StableDiffusionProvider } from "./stable-diffusion-provider";
 import { TTSProvider } from "./tts-provider";
-import type { AIImageProvider, AITextProvider, AIVoiceProvider } from "./types";
+import type { AIImageProvider, AITextProvider, AIVisionProvider, AIVoiceProvider } from "./types";
 
 const mock = new MockProvider();
 
 let textProvider: AITextProvider | undefined;
 let imageProvider: AIImageProvider | undefined;
 let voiceProvider: AIVoiceProvider | undefined;
+let visionProvider: AIVisionProvider | undefined;
 
 export function getAITextProvider(): AITextProvider {
   if (!textProvider) {
@@ -45,4 +47,17 @@ export function getAIVoiceProvider(): AIVoiceProvider {
   return voiceProvider;
 }
 
-export type { AITextProvider, AIImageProvider, AIVoiceProvider };
+export function getAIVisionProvider(): AIVisionProvider {
+  if (!visionProvider) {
+    visionProvider =
+      process.env.AI_VISION_PROVIDER === "ollama"
+        ? new OllamaVisionProvider(
+            process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
+            process.env.OLLAMA_VISION_MODEL ?? "llava"
+          )
+        : mock;
+  }
+  return visionProvider;
+}
+
+export type { AITextProvider, AIImageProvider, AIVoiceProvider, AIVisionProvider };

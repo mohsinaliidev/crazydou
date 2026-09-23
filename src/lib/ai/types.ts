@@ -48,3 +48,9 @@ export interface AIVoiceProvider {
   readonly name: string;
   generateVoice(text: string, opts?: VoiceGenerationOptions): Promise<VoiceGenerationResult>;
 }
+
+export interface AIVisionProvider {
+  readonly name: string;
+  /** Real image understanding via a multimodal model — not a filename/context guess. */
+  describeImage(imageBase64: string, mimeType: string, prompt?: string): Promise<string>;
+}

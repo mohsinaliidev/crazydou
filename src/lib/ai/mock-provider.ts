@@ -1,6 +1,7 @@
 import type {
   AIImageProvider,
   AITextProvider,
+  AIVisionProvider,
   AIVoiceProvider,
   ChatMessageInput,
   ImageGenerationResult,
@@ -15,7 +16,7 @@ import type {
  * provider — swapping AI_TEXT_PROVIDER etc. to the real thing later
  * requires no route changes.
  */
-export class MockProvider implements AITextProvider, AIImageProvider, AIVoiceProvider {
+export class MockProvider implements AITextProvider, AIImageProvider, AIVoiceProvider, AIVisionProvider {
   readonly name = "mock";
 
   async generateText(
@@ -61,6 +62,10 @@ export class MockProvider implements AITextProvider, AIImageProvider, AIVoicePro
 
   async generateVoice(text: string): Promise<VoiceGenerationResult> {
     return { url: `mock://voice/${encodeURIComponent(text.slice(0, 40))}` };
+  }
+
+  async describeImage(): Promise<string> {
+    return "[mock vision] A description would appear here once a vision model (e.g. llava) is the active provider.";
   }
 }
 
