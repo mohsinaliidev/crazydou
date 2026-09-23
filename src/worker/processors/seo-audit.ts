@@ -216,7 +216,13 @@ function buildReadabilityIssues(
 }
 
 function buildTechnicalIssues(
-  checks: { checkType: string; metricName: string; passed: boolean; value: string | null }[]
+  checks: {
+    checkType: string;
+    metricName: string;
+    passed: boolean;
+    value: string | null;
+    target: string | null;
+  }[]
 ): NewIssue[] {
   const issues: NewIssue[] = [];
   for (const check of checks) {
@@ -240,8 +246,8 @@ function buildTechnicalIssues(
       issues.push({
         category: "MOBILE",
         severity: "HIGH",
-        message: `Viewport meta tag coverage: ${check.value}.`,
-        fixSuggestion: 'Add <meta name="viewport" content="width=device-width, initial-scale=1"> to every page.',
+        message: mobileMessage(check.metricName, check.value),
+        fixSuggestion: mobileFix(check.metricName),
       });
     } else if (check.checkType === "DUPLICATE_CONTENT") {
       issues.push({
@@ -250,9 +256,68 @@ function buildTechnicalIssues(
         message: `${check.metricName}: ${check.value}.`,
         fixSuggestion: "Differentiate or canonicalize one of the two pages.",
       });
+    } else if (check.checkType === "CORE_WEB_VITALS") {
+      issues.push({
+        category: "TECHNICAL",
+        severity: check.metricName === "largest-contentful-paint" ? "CRITICAL" : "HIGH",
+        message: `${cwvLabel(check.metricName)}: ${check.value} (target ${check.target}).`,
+        fixSuggestion: cwvFix(check.metricName),
+      });
     }
   }
   return issues;
+}
+
+function mobileMessage(metricName: string, value: string | null): string {
+  switch (metricName) {
+    case "viewport-meta-coverage":
+      return `Viewport meta tag coverage: ${value}.`;
+    case "tap-target-sizing":
+      return "Some tap targets (buttons/links) are too small or too close together for mobile.";
+    case "mobile-font-size":
+      return "Body text is smaller than the recommended minimum on mobile.";
+    default:
+      return `${metricName}: ${value}.`;
+  }
+}
+
+function mobileFix(metricName: string): string {
+  switch (metricName) {
+    case "viewport-meta-coverage":
+      return 'Add <meta name="viewport" content="width=device-width, initial-scale=1"> to every page.';
+    case "tap-target-sizing":
+      return "Make interactive elements at least 48x48px with adequate spacing.";
+    case "mobile-font-size":
+      return "Set a base font size of at least 16px for body text.";
+    default:
+      return "Review and fix this mobile-friendliness check.";
+  }
+}
+
+function cwvLabel(metricName: string): string {
+  switch (metricName) {
+    case "largest-contentful-paint":
+      return "Slow Largest Contentful Paint (LCP)";
+    case "cumulative-layout-shift":
+      return "High Cumulative Layout Shift (CLS)";
+    case "total-blocking-time":
+      return "High Total Blocking Time (a lab proxy for INP responsiveness)";
+    default:
+      return metricName;
+  }
+}
+
+function cwvFix(metricName: string): string {
+  switch (metricName) {
+    case "largest-contentful-paint":
+      return "Preload the hero image/font and reduce server response time.";
+    case "cumulative-layout-shift":
+      return "Add explicit width/height to images and ads so they don't shift content on load.";
+    case "total-blocking-time":
+      return "Defer or split up non-critical JavaScript to reduce main-thread blocking.";
+    default:
+      return "Review and fix this Core Web Vitals check.";
+  }
 }
 
 function crawlabilityFix(metricName: string): string {

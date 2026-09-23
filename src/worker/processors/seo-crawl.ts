@@ -9,6 +9,7 @@ import {
   computeKeywordDensity,
 } from "@/lib/seo/onpage";
 import { findDuplicateContent } from "@/lib/seo/technical";
+import { runLighthouseAudit, CORE_WEB_VITALS_TARGETS } from "@/lib/seo/lighthouse";
 import { getAITextProvider } from "@/lib/ai";
 import { getSeoAuditQueue, type SeoCrawlJob } from "@/lib/queue/queues";
 
@@ -192,6 +193,58 @@ export async function processSeoCrawl(job: Job<SeoCrawlJob>) {
       },
     ],
   });
+
+  const lighthouse = await runLighthouseAudit(website.domainUrl);
+  if (lighthouse) {
+    await prisma.technicalCheck.createMany({
+      data: [
+        {
+          auditRunId,
+          checkType: "CORE_WEB_VITALS",
+          metricName: "largest-contentful-paint",
+          value: `${Math.round(lighthouse.coreWebVitals.lcpMs ?? 0)}ms`,
+          target: `<${CORE_WEB_VITALS_TARGETS.lcpMs}ms`,
+          passed: (lighthouse.coreWebVitals.lcpMs ?? Infinity) < CORE_WEB_VITALS_TARGETS.lcpMs,
+        },
+        {
+          auditRunId,
+          checkType: "CORE_WEB_VITALS",
+          metricName: "cumulative-layout-shift",
+          value: String(lighthouse.coreWebVitals.clsScore ?? "unknown"),
+          target: `<${CORE_WEB_VITALS_TARGETS.clsScore}`,
+          passed: (lighthouse.coreWebVitals.clsScore ?? Infinity) < CORE_WEB_VITALS_TARGETS.clsScore,
+        },
+        {
+          auditRunId,
+          checkType: "CORE_WEB_VITALS",
+          // Total Blocking Time — Lighthouse's lab-data proxy for INP; a
+          // real per-visitor INP measurement needs field data we don't
+          // collect (that requires a real-user-monitoring script on the
+          // target site, which isn't ours to install).
+          metricName: "total-blocking-time",
+          value: `${Math.round(lighthouse.coreWebVitals.tbtMs ?? 0)}ms`,
+          target: `<${CORE_WEB_VITALS_TARGETS.tbtMs}ms`,
+          passed: (lighthouse.coreWebVitals.tbtMs ?? Infinity) < CORE_WEB_VITALS_TARGETS.tbtMs,
+        },
+        {
+          auditRunId,
+          checkType: "MOBILE",
+          metricName: "tap-target-sizing",
+          value: String(lighthouse.mobileFriendliness.tapTargetsPassed),
+          target: "true",
+          passed: lighthouse.mobileFriendliness.tapTargetsPassed,
+        },
+        {
+          auditRunId,
+          checkType: "MOBILE",
+          metricName: "mobile-font-size",
+          value: String(lighthouse.mobileFriendliness.fontSizePassed),
+          target: "true",
+          passed: lighthouse.mobileFriendliness.fontSizePassed,
+        },
+      ],
+    });
+  }
 
   const healthyPages = pages.filter((p) => p.statusCode !== null && p.statusCode < 400);
   const duplicates = await findDuplicateContent(

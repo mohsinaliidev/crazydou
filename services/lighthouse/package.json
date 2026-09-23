@@ -1,0 +1,12 @@
+{
+  "name": "crazydou-lighthouse",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "main": "server.js",
+  "dependencies": {
+    "chrome-launcher": "^1.1.2",
+    "express": "^4.21.1",
+    "lighthouse": "^12.2.1"
+  }
+}

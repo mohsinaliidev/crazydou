@@ -83,6 +83,14 @@ services:
     ports:
       - "127.0.0.1:5002:5002" # not public — the app/worker reach it over the internal network
 
+  lighthouse:
+    build:
+      context: ./services/lighthouse
+    restart: unless-stopped
+    shm_size: "1gb" # headless Chrome needs real /dev/shm, not the 64MB Docker default
+    ports:
+      - "127.0.0.1:5003:5003" # not public — the worker reaches it over the internal network
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
