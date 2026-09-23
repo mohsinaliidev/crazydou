@@ -20,7 +20,12 @@ export class OllamaProvider implements AITextProvider {
 
   constructor(
     private readonly baseUrl: string,
-    private readonly defaultModel: string
+    private readonly defaultModel: string,
+    // Discovered live: this Ollama version's chat models (llama3.2) reject
+    // /api/embeddings with "This server does not support embeddings" —
+    // only a purpose-built embedding model works. Confirmed against the
+    // real instance: nomic-embed-text works, llama3.2 does not.
+    private readonly embedModel: string = "nomic-embed-text"
   ) {}
 
   async generateText(
@@ -50,7 +55,7 @@ export class OllamaProvider implements AITextProvider {
     const res = await fetch(`${this.baseUrl}/api/embeddings`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: this.defaultModel, prompt: text }),
+      body: JSON.stringify({ model: this.embedModel, prompt: text }),
     });
 
     if (!res.ok) {

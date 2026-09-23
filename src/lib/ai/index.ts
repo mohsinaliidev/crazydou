@@ -18,7 +18,8 @@ export function getAITextProvider(): AITextProvider {
       process.env.AI_TEXT_PROVIDER === "ollama"
         ? new OllamaProvider(
             process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
-            process.env.OLLAMA_TEXT_MODEL ?? "llama3.1"
+            process.env.OLLAMA_TEXT_MODEL ?? "llama3.1",
+            process.env.OLLAMA_EMBED_MODEL ?? "nomic-embed-text"
           )
         : mock;
   }
