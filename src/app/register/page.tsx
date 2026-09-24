@@ -42,7 +42,7 @@ export default function RegisterPage() {
       return;
     }
 
-    router.push("/assistant");
+    router.push("/chat");
     router.refresh();
   }
 
