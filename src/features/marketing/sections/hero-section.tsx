@@ -69,7 +69,7 @@ export function HeroSection() {
             size="lg"
             className="gap-1.5 bg-gradient-to-r from-accent-purple to-accent-blue px-5 text-white transition-transform duration-[var(--duration-fast)] hover:-translate-y-0.5 hover:opacity-95"
             nativeButton={false}
-            render={<Link href="/dashboard" />}
+            render={<Link href="/register" />}
           >
             Start Building <ArrowRight className="size-4" />
           </Button>
@@ -78,9 +78,9 @@ export function HeroSection() {
             variant="outline"
             className="border-border bg-surface text-foreground hover:bg-surface-hover"
             nativeButton={false}
-            render={<Link href="/automations" />}
+            render={<Link href="/seo" />}
           >
-            Explore Platform
+            Explore SEO Studio
           </Button>
         </div>
 

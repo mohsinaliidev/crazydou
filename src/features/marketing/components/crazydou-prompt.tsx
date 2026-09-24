@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2, Mic, Paperclip, Sparkles, Wrench } from "lucide-react";
-import { useComposeFlow } from "@/features/workflows/api/hooks";
+import { ArrowRight, Mic, Paperclip, Sparkles, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const EXAMPLES = [
@@ -20,7 +19,6 @@ const EXAMPLES = [
 export function CrazydouPrompt({ className }: { className?: string }) {
   const [prompt, setPrompt] = useState("");
   const [exampleIndex, setExampleIndex] = useState(0);
-  const compose = useComposeFlow();
   const router = useRouter();
 
   useEffect(() => {
@@ -30,10 +28,9 @@ export function CrazydouPrompt({ className }: { className?: string }) {
     return () => clearInterval(interval);
   }, []);
 
-  async function handleSubmit(value: string) {
-    if (!value.trim() || compose.isPending) return;
-    const response = await compose.mutateAsync(value);
-    router.push(`/automations/${response.workflowId}`);
+  function handleSubmit(value: string) {
+    if (!value.trim()) return;
+    router.push("/register");
   }
 
   return (
@@ -84,15 +81,11 @@ export function CrazydouPrompt({ className }: { className?: string }) {
           <button
             type="button"
             onClick={() => handleSubmit(prompt)}
-            disabled={!prompt.trim() || compose.isPending}
+            disabled={!prompt.trim()}
             className="ml-auto flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-r from-accent-purple to-accent-blue text-white transition-opacity duration-[var(--duration-fast)] disabled:opacity-40"
             aria-label="Run"
           >
-            {compose.isPending ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <ArrowRight className="size-4" />
-            )}
+            <ArrowRight className="size-4" />
           </button>
         </div>
       </div>

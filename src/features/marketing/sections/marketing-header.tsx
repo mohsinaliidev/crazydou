@@ -10,59 +10,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
-const NAV = [
-  {
-    label: "Product",
-    items: [
-      { label: "Automations", href: "/automations" },
-      { label: "Agents", href: "/agents" },
-      { label: "Models", href: "/models" },
-      { label: "Knowledge", href: "/knowledge" },
-      { label: "Tools", href: "/tools" },
-      { label: "Runs", href: "/runs" },
-    ],
-  },
-  {
-    label: "Studios",
-    items: [
-      { label: "SEO Studio", href: "/seo" },
-      { label: "Marketing Studio", href: "/marketing" },
-      { label: "Social Studio", href: "/social" },
-      { label: "China Studio", href: "/china" },
-      { label: "Media Studio", href: "/media" },
-      { label: "Developer Studio", href: "/developer" },
-    ],
-  },
-  {
-    label: "Solutions",
-    items: [
-      { label: "Marketing", href: "/marketing" },
-      { label: "Development", href: "/developer" },
-      { label: "SEO", href: "/seo" },
-      { label: "Operations", href: "/automations" },
-      { label: "Creative", href: "/media" },
-      { label: "Teams", href: "/team" },
-    ],
-  },
-  {
-    label: "Resources",
-    items: [
-      { label: "Templates", href: "/community" },
-      { label: "Community", href: "/community" },
-      { label: "Documentation", href: "/community" },
-      { label: "Experts", href: "/experts" },
-    ],
-  },
-];
+const NAV = [{ label: "SEO Studio", href: "/seo" }];
 
 export function MarketingHeader() {
   const [scrolled, setScrolled] = useState(false);
@@ -94,41 +44,22 @@ export function MarketingHeader() {
         </Link>
 
         <nav className="ml-4 hidden items-center gap-1 lg:flex">
-          {NAV.map((menu) => (
-            <DropdownMenu key={menu.label}>
-              <DropdownMenuTrigger
-                render={
-                  <button
-                    type="button"
-                    className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-surface-hover hover:text-foreground"
-                  />
-                }
-              >
-                {menu.label}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-48">
-                <DropdownMenuLabel>{menu.label}</DropdownMenuLabel>
-                {menu.items.map((item) => (
-                  <DropdownMenuItem key={item.href} render={<Link href={item.href} />}>
-                    {item.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+          {NAV.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-surface-hover hover:text-foreground"
+            >
+              {item.label}
+            </Link>
           ))}
-          <Link
-            href="/community"
-            className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-surface-hover hover:text-foreground"
-          >
-            Pricing
-          </Link>
         </nav>
 
         <div className="ml-auto hidden items-center gap-2 lg:flex">
-          <Button variant="ghost" size="sm" className="text-muted-foreground hover:bg-surface-hover hover:text-foreground" nativeButton={false} render={<Link href="/dashboard" />}>
+          <Button variant="ghost" size="sm" className="text-muted-foreground hover:bg-surface-hover hover:text-foreground" nativeButton={false} render={<Link href="/login" />}>
             Sign In
           </Button>
-          <Button size="sm" className="gap-1.5 bg-gradient-to-r from-accent-purple to-accent-blue text-white hover:opacity-90" nativeButton={false} render={<Link href="/dashboard" />}>
+          <Button size="sm" className="gap-1.5 bg-gradient-to-r from-accent-purple to-accent-blue text-white hover:opacity-90" nativeButton={false} render={<Link href="/register" />}>
             Get Started
           </Button>
         </div>
@@ -150,28 +81,23 @@ export function MarketingHeader() {
             <SheetTitle>Crazydou</SheetTitle>
           </SheetHeader>
           <div className="flex-1 space-y-5 overflow-y-auto px-4 pb-4">
-            {NAV.map((menu) => (
-              <div key={menu.label}>
-                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{menu.label}</p>
-                <div className="mt-1.5 space-y-0.5">
-                  {menu.items.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className="block rounded-md px-2 py-2 text-sm hover:bg-surface-hover"
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            ))}
+            <div className="space-y-0.5">
+              {NAV.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className="block rounded-md px-2 py-2 text-sm hover:bg-surface-hover"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
             <div className="flex flex-col gap-2 pt-2">
-              <Button variant="outline" nativeButton={false} render={<Link href="/dashboard" onClick={() => setMobileOpen(false)} />}>
+              <Button variant="outline" nativeButton={false} render={<Link href="/login" onClick={() => setMobileOpen(false)} />}>
                 Sign In
               </Button>
-              <Button className="bg-gradient-to-r from-accent-purple to-accent-blue text-white" nativeButton={false} render={<Link href="/dashboard" onClick={() => setMobileOpen(false)} />}>
+              <Button className="bg-gradient-to-r from-accent-purple to-accent-blue text-white" nativeButton={false} render={<Link href="/register" onClick={() => setMobileOpen(false)} />}>
                 Get Started
               </Button>
             </div>

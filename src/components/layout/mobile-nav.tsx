@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { Loader2, Plus, Sparkles } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { NAV_SECTIONS, MOBILE_NAV_ITEMS } from "@/config/navigation";
-import { useCreateWorkflow } from "@/features/workflows/api/hooks";
 import { useUiStore } from "@/lib/store/ui-store";
 import { cn } from "@/lib/utils";
 
@@ -59,40 +57,12 @@ export function MobileNavSheet() {
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const router = useRouter();
-  const setAiDrawerOpen = useUiStore((s) => s.setAiDrawerOpen);
-  const createWorkflow = useCreateWorkflow();
-
-  async function handleCreateAutomation() {
-    const workflow = await createWorkflow.mutateAsync(undefined);
-    router.push(`/automations/${workflow.id}`);
-  }
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-border bg-surface-raised/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-18px_rgba(15,23,42,0.35)] lg:hidden">
-      {MOBILE_NAV_ITEMS.slice(0, 2).map((item) => (
-        <MobileNavLink key={item.href} item={item} active={pathname === item.href} />
+      {MOBILE_NAV_ITEMS.map((item) => (
+        <MobileNavLink key={item.href} item={item} active={pathname === item.href || pathname?.startsWith(`${item.href}/`)} />
       ))}
-      <button
-        type="button"
-        aria-label="Create"
-        onClick={handleCreateAutomation}
-        disabled={createWorkflow.isPending}
-        className="flex size-10 items-center justify-center rounded-full bg-accent-purple text-white shadow-sm"
-      >
-        {createWorkflow.isPending ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
-      </button>
-      {MOBILE_NAV_ITEMS.slice(2, 3).map((item) => (
-        <MobileNavLink key={item.href} item={item} active={pathname === item.href} />
-      ))}
-      <button
-        type="button"
-        onClick={() => setAiDrawerOpen(true)}
-        className="flex min-w-11 flex-col items-center justify-center gap-0.5 text-[11px] text-foreground/75"
-      >
-        <Sparkles className="size-5" />
-        AI
-      </button>
     </nav>
   );
 }

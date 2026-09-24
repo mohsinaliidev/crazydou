@@ -20,11 +20,11 @@ export function CollaborationSection() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Avatar size="sm">
-                <AvatarFallback>AA</AvatarFallback>
+                <AvatarFallback>SM</AvatarFallback>
               </Avatar>
               <div>
                 <p className="text-sm font-medium text-neutral-800">SEO Content Engine</p>
-                <p className="text-xs text-neutral-400">Owned by Abdullah Azam</p>
+                <p className="text-xs text-neutral-400">Owned by Sara Malik</p>
               </div>
             </div>
             <RunStatus status="success" />

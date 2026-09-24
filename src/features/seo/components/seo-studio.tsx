@@ -5,7 +5,6 @@ import {
   ClipboardCheck,
   Image as ImageIcon,
   Loader2,
-  Plug,
   Plus,
   RefreshCw,
   Search,
@@ -40,18 +39,6 @@ import {
   usePages,
   useOptimizeMeta,
 } from "@/features/seo/api/hooks";
-import { getConnector } from "@/lib/mock/connectors";
-
-const SEO_CONNECTOR_IDS = [
-  "google-search-console",
-  "google-analytics",
-  "pagespeed",
-  "semrush",
-  "dataforseo",
-  "searxng",
-  "site-crawler",
-  "wordpress",
-];
 
 export function SeoStudio() {
   const { data: websites = [], isLoading: websitesLoading } = useWebsites();
@@ -87,7 +74,6 @@ export function SeoStudio() {
             <TabsTrigger value="clusters">Clusters</TabsTrigger>
             <TabsTrigger value="content">Optimizer</TabsTrigger>
             <TabsTrigger value="images">Images</TabsTrigger>
-            <TabsTrigger value="connections">Connections</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="py-4">
@@ -107,33 +93,6 @@ export function SeoStudio() {
           </TabsContent>
           <TabsContent value="images" className="py-4">
             <ImagesTab websiteId={selectedId} />
-          </TabsContent>
-          <TabsContent value="connections" className="py-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {SEO_CONNECTOR_IDS.map((id) => {
-                const connector = getConnector(id);
-                if (!connector) return null;
-                return (
-                  <div
-                    key={id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface p-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{connector.name}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {connector.description}
-                      </p>
-                    </div>
-                    <Plug className="size-3.5 shrink-0 text-muted-foreground" />
-                  </div>
-                );
-              })}
-            </div>
-            <p className="mt-4 text-xs text-muted-foreground">
-              These are paid third-party tools (SEMrush, DataForSEO) shown as future optional
-              integrations — the tabs above already work without them, using free, self-hosted
-              equivalents (our own crawler, Google Autocomplete, self-hosted embeddings).
-            </p>
           </TabsContent>
         </Tabs>
       )}

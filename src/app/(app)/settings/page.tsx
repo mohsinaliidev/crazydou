@@ -1,55 +1,29 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ChevronRight, Plug, Server, Users } from "lucide-react";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
 import { PageHeader } from "@/components/shared/page-header";
+import { SignOutButton } from "@/components/layout/sign-out-button";
 
 export const metadata: Metadata = { title: "Settings" };
 
-const SETTINGS_LINKS = [
-  {
-    href: "/settings/team",
-    icon: Users,
-    title: "Team",
-    description: "Members, roles, and pending invitations.",
-  },
-  {
-    href: "/settings/connections",
-    icon: Plug,
-    title: "Connections",
-    description: "Connected apps and their status.",
-  },
-  {
-    href: "/settings/environments",
-    icon: Server,
-    title: "Environments",
-    description: "Development, testing, and production variables.",
-  },
-];
+export default async function SettingsPage() {
+  const session = await auth();
+  if (!session?.user) {
+    redirect("/login");
+  }
 
-export default function SettingsPage() {
   return (
     <div>
-      <PageHeader
-        title="Settings"
-        description="Workspace, team, connections, and environments. Profile, appearance, security, and billing are still coming soon."
-      />
-      <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
-        {SETTINGS_LINKS.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className="flex items-center gap-3 rounded-lg border border-border bg-surface p-4 transition-colors duration-[var(--duration-fast)] hover:border-border-strong hover:bg-surface-hover"
-          >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-purple/15 text-accent-purple">
-              <link.icon className="size-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">{link.title}</p>
-              <p className="text-xs text-muted-foreground">{link.description}</p>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </Link>
-        ))}
+      <PageHeader title="Settings" description="Your account." />
+      <div className="max-w-md space-y-4 p-4 sm:p-6">
+        <div className="rounded-lg border border-border bg-surface p-4">
+          <p className="text-xs text-muted-foreground">Signed in as</p>
+          <p className="text-sm font-medium">{session.user.name ?? session.user.email}</p>
+          {session.user.name && (
+            <p className="text-xs text-muted-foreground">{session.user.email}</p>
+          )}
+        </div>
+        <SignOutButton />
       </div>
     </div>
   );

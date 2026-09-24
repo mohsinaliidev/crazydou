@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Library } from "lucide-react";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrazydouPrompt } from "@/features/marketing/components/crazydou-prompt";
 
@@ -24,9 +24,9 @@ export function FinalCta() {
             variant="ghost"
             className="gap-1.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground"
             nativeButton={false}
-            render={<Link href="/community" />}
+            render={<Link href="/seo" />}
           >
-            <Library className="size-4" /> Explore Templates
+            <Search className="size-4" /> Explore SEO Studio
           </Button>
         </div>
       </div>
