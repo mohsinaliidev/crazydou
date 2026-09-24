@@ -19,11 +19,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden">
+    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
-        <main className="flex-1 overflow-y-auto pb-14 lg:pb-0">{children}</main>
+        <main className="flex-1 overflow-y-auto bg-background pb-14 lg:pb-0">{children}</main>
       </div>
       <MobileBottomNav />
       <MobileNavSheet />

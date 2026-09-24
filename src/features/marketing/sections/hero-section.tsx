@@ -23,14 +23,14 @@ export function HeroSection() {
   return (
     <section
       ref={scope}
-      className="relative overflow-hidden bg-[#07060b] pb-20 pt-16 sm:pb-28 sm:pt-20"
+      className="relative overflow-hidden bg-background pb-20 pt-16 sm:pb-28 sm:pt-20"
     >
       {/* Background: radial glow + faint grid, no heavy effects */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            "radial-gradient(60% 50% at 50% 0%, rgba(124,58,237,0.22), transparent 70%), radial-gradient(40% 40% at 85% 15%, rgba(56,189,248,0.12), transparent 70%)",
+            "radial-gradient(60% 50% at 50% 0%, rgba(124,58,237,0.16), transparent 70%), radial-gradient(40% 40% at 85% 15%, rgba(236,72,153,0.13), transparent 70%)",
         }}
         aria-hidden="true"
       />
@@ -38,18 +38,18 @@ export function HeroSection() {
         className="pointer-events-none absolute inset-0 opacity-[0.15]"
         style={{
           backgroundImage:
-            "linear-gradient(to right, rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.4) 1px, transparent 1px)",
-          backgroundSize: "56px 56px",
+            "linear-gradient(to right, rgba(124,58,237,0.13) 1px, transparent 1px), linear-gradient(to bottom, rgba(236,72,153,0.11) 1px, transparent 1px)",
+          backgroundSize: "52px 52px",
           maskImage: "radial-gradient(60% 60% at 50% 20%, black, transparent)",
         }}
         aria-hidden="true"
       />
 
       <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6">
-        <div className="hero-badge mx-auto mb-5 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/60">
+        <div className="hero-badge mx-auto mb-5 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs text-muted-foreground shadow-sm">
           <Compass className="size-3" /> AI Work Operating System
         </div>
-        <h1 className="text-5xl font-semibold tracking-tight text-white sm:text-7xl">
+        <h1 className="text-5xl font-semibold tracking-tight text-foreground sm:text-7xl">
           <span className="hero-line block">AI work you can see,</span>
           <span className="hero-line block">
             control and{" "}
@@ -59,7 +59,7 @@ export function HeroSection() {
             .
           </span>
         </h1>
-        <p className="hero-description mx-auto mt-4 max-w-xl text-sm text-white/50 sm:text-base">
+        <p className="hero-description mx-auto mt-4 max-w-xl text-sm text-muted-foreground sm:text-base">
           Crazydou combines AI agents, visual automation, and real connectors — for SEO, marketing,
           development, China platforms, and media — into one operating system for AI-powered work.
         </p>
@@ -76,7 +76,7 @@ export function HeroSection() {
           <Button
             size="lg"
             variant="outline"
-            className="border-white/15 bg-white/[0.02] text-white hover:bg-white/10"
+            className="border-border bg-surface text-foreground hover:bg-surface-hover"
             nativeButton={false}
             render={<Link href="/automations" />}
           >

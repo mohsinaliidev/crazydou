@@ -82,15 +82,15 @@ export function MarketingHeader() {
         className={cn(
           "flex w-full max-w-6xl items-center gap-2 rounded-2xl border px-3 py-2 transition-all duration-[var(--duration-normal)]",
           scrolled
-            ? "border-white/10 bg-black/70 shadow-[0_8px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md"
-            : "border-white/5 bg-black/40 backdrop-blur-sm",
+            ? "border-border bg-background/90 shadow-[0_8px_30px_-12px_rgba(15,23,42,0.18)] backdrop-blur-md"
+            : "border-border/70 bg-background/85 backdrop-blur-sm",
         )}
       >
         <Link href="/" className="flex items-center gap-2 pl-1">
           <div className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-accent-purple to-accent-blue text-white">
             <Sparkles className="size-3.5" aria-hidden="true" />
           </div>
-          <span className="text-sm font-semibold tracking-tight text-white">Crazydou</span>
+          <span className="text-sm font-semibold tracking-tight text-foreground">Crazydou</span>
         </Link>
 
         <nav className="ml-4 hidden items-center gap-1 lg:flex">
@@ -100,7 +100,7 @@ export function MarketingHeader() {
                 render={
                   <button
                     type="button"
-                    className="rounded-lg px-3 py-1.5 text-sm text-white/70 transition-colors duration-[var(--duration-fast)] hover:bg-white/5 hover:text-white"
+                    className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-surface-hover hover:text-foreground"
                   />
                 }
               >
@@ -118,14 +118,14 @@ export function MarketingHeader() {
           ))}
           <Link
             href="/community"
-            className="rounded-lg px-3 py-1.5 text-sm text-white/70 transition-colors duration-[var(--duration-fast)] hover:bg-white/5 hover:text-white"
+            className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-surface-hover hover:text-foreground"
           >
             Pricing
           </Link>
         </nav>
 
         <div className="ml-auto hidden items-center gap-2 lg:flex">
-          <Button variant="ghost" size="sm" className="text-white/80 hover:bg-white/10 hover:text-white" nativeButton={false} render={<Link href="/dashboard" />}>
+          <Button variant="ghost" size="sm" className="text-muted-foreground hover:bg-surface-hover hover:text-foreground" nativeButton={false} render={<Link href="/dashboard" />}>
             Sign In
           </Button>
           <Button size="sm" className="gap-1.5 bg-gradient-to-r from-accent-purple to-accent-blue text-white hover:opacity-90" nativeButton={false} render={<Link href="/dashboard" />}>
@@ -136,7 +136,7 @@ export function MarketingHeader() {
         <Button
           variant="ghost"
           size="icon-sm"
-          className="ml-auto text-white lg:hidden"
+          className="ml-auto text-foreground lg:hidden"
           onClick={() => setMobileOpen(true)}
           aria-label="Open menu"
         >

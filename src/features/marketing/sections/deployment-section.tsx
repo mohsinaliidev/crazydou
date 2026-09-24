@@ -12,12 +12,12 @@ const OPTIONS = [
 
 export function DeploymentSection() {
   return (
-    <section className="border-t border-white/5 bg-[#07060b] py-16 sm:py-24">
+    <section className="border-t border-border bg-background py-16 sm:py-24">
       <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
-        <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+        <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           Deploy where your work needs to run.
         </h2>
-        <p className="mt-2 text-sm text-white/50">
+        <p className="mt-2 text-sm text-muted-foreground">
           Crazydou is built to run against local models today, with room for cloud and
           self-hosted deployment as the platform matures.
         </p>
@@ -26,16 +26,16 @@ export function DeploymentSection() {
           {OPTIONS.map((option) => (
             <div
               key={option.label}
-              className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-left"
+              className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-left shadow-sm"
             >
-              <span className="flex items-center gap-2.5 text-sm text-white/85">
-                <option.icon className="size-4 text-white/50" aria-hidden="true" />
+              <span className="flex items-center gap-2.5 text-sm text-foreground">
+                <option.icon className="size-4 text-muted-foreground" aria-hidden="true" />
                 {option.label}
               </span>
               <StatusBadge
                 label={option.status}
                 tone={option.status.startsWith("Available") ? "purple" : "neutral"}
-                className="border-white/10 bg-white/[0.04] text-white/70"
+                className="border-border bg-surface-hover text-muted-foreground"
               />
             </div>
           ))}

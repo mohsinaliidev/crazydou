@@ -58,7 +58,7 @@ export function Topbar() {
   }
 
   return (
-    <header className="flex h-12 items-center gap-2 border-b border-border bg-surface px-3 sm:px-4">
+    <header className="flex h-12 items-center gap-2 border-b border-border bg-surface-raised/95 px-3 shadow-sm shadow-slate-950/[0.03] sm:px-4">
       <Button
         variant="ghost"
         size="icon-sm"
@@ -89,7 +89,7 @@ export function Topbar() {
       <button
         type="button"
         onClick={() => setCommandPaletteOpen(true)}
-        className="ml-1 hidden flex-1 items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-left text-sm text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-surface-hover md:flex md:max-w-sm"
+        className="ml-1 hidden flex-1 items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-left text-sm text-foreground/70 transition-colors duration-[var(--duration-fast)] hover:bg-surface-hover hover:text-foreground md:flex md:max-w-sm"
       >
         <Search className="size-3.5" aria-hidden="true" />
         Search Crazydou…
