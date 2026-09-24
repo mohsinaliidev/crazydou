@@ -1,0 +1,583 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum OrganizationPlan {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+enum WorkflowStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum ExecutionStatus {
+  IDLE
+  QUEUED
+  RUNNING
+  SUCCESS
+  WARNING
+  ERROR
+  WAITING
+  WAITING_APPROVAL
+  SKIPPED
+  CANCELLED
+}
+
+enum AgentStatus {
+  READY
+  DRAFT
+  DISABLED
+}
+
+enum SocialPlatform {
+  FACEBOOK
+  INSTAGRAM
+  LINKEDIN
+  X
+  TIKTOK
+  YOUTUBE
+  PINTEREST
+}
+
+enum ContentStatus {
+  DRAFT
+  REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+}
+
+enum ContentType {
+  IMAGE
+  VIDEO
+  BLOG
+  ADVERTISEMENT
+  STORY
+  DOCUMENT
+}
+
+enum ConnectionStatus {
+  CONNECTED
+  MOCK
+  NOT_CONFIGURED
+  REQUIRES_APPROVAL
+  ERROR
+}
+
+model User {
+  id                    String               @id @default(cuid())
+  name                  String
+  email                 String               @unique
+  passwordHash          String
+  avatar                String?
+  role                  UserRole             @default(MEMBER)
+  emailVerifiedAt       DateTime?
+  passwordResetToken    String?
+  passwordResetExpires  DateTime?
+  emailVerificationToken String?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  ownedOrganizations    Organization[]       @relation("OrganizationOwner")
+  memberships           OrganizationMember[]
+  refreshTokens         RefreshToken[]
+  workflows             Workflow[]
+  agents                Agent[]
+  generationRequests    GenerationRequest[]
+  files                 FileAsset[]
+  notifications         Notification[]
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+}
+
+model Organization {
+  id          String               @id @default(cuid())
+  name        String
+  ownerId     String
+  owner       User                 @relation("OrganizationOwner", fields: [ownerId], references: [id])
+  plan        OrganizationPlan     @default(FREE)
+  settings    Json                 @default("{}")
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  members     OrganizationMember[]
+  workflows   Workflow[]
+  agents      Agent[]
+  connections Connection[]
+  credentials Credential[]
+  seoProjects SEOProject[]
+  competitors Competitor[]
+  socialAccounts SocialAccount[]
+  posts       Post[]
+  contentAssets ContentAsset[]
+  adAccounts  AdAccount[]
+  calendars   ContentCalendar[]
+  notifications Notification[]
+  subscriptions Subscription[]
+  usageEvents UsageEvent[]
+}
+
+model OrganizationMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String
+  role           UserRole     @default(MEMBER)
+  status         String       @default("active")
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+}
+
+model Workflow {
+  id             String              @id @default(cuid())
+  organizationId String
+  userId         String
+  name           String
+  description    String              @default("")
+  status         WorkflowStatus       @default(DRAFT)
+  folder         String              @default("Unsorted")
+  version        Int                 @default(1)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User                @relation(fields: [userId], references: [id])
+  nodes          WorkflowNode[]
+  edges          WorkflowEdge[]
+  executions     WorkflowExecution[]
+  versions       WorkflowVersion[]
+}
+
+model WorkflowNode {
+  id         String   @id @default(cuid())
+  workflowId String
+  nodeKey    String
+  type       String
+  position   Json
+  data       Json
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, nodeKey])
+}
+
+model WorkflowEdge {
+  id           String   @id @default(cuid())
+  workflowId   String
+  edgeKey      String
+  source       String
+  target       String
+  label        String?
+  sourceHandle String?
+  targetHandle String?
+  workflow     Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, edgeKey])
+}
+
+model WorkflowVersion {
+  id         String   @id @default(cuid())
+  workflowId String
+  version    Int
+  summary    String
+  snapshot   Json
+  createdAt  DateTime @default(now())
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, version])
+}
+
+model WorkflowExecution {
+  id           String          @id @default(cuid())
+  workflowId   String
+  status       ExecutionStatus @default(QUEUED)
+  trigger      String          @default("manual")
+  startedAt    DateTime        @default(now())
+  finishedAt   DateTime?
+  durationMs   Int?
+  workflow     Workflow        @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  logs         ExecutionLog[]
+}
+
+model ExecutionLog {
+  id          String            @id @default(cuid())
+  executionId String
+  nodeId      String?
+  status      ExecutionStatus
+  message     String
+  metadata    Json              @default("{}")
+  createdAt   DateTime          @default(now())
+  execution   WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+}
+
+model Agent {
+  id                 String       @id @default(cuid())
+  organizationId     String
+  userId             String
+  name               String
+  type               String       @default("assistant")
+  role               String       @default("")
+  description        String       @default("")
+  instructions       String
+  model              String
+  fallbackModel      String?
+  temperature        Float        @default(0.4)
+  tools              Json         @default("[]")
+  memory             Json         @default("{}")
+  knowledge          Json         @default("[]")
+  status             AgentStatus  @default(DRAFT)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user               User         @relation(fields: [userId], references: [id])
+  runs               AgentRun[]
+}
+
+model AgentRun {
+  id        String   @id @default(cuid())
+  agentId   String
+  input     String
+  output    String
+  status    String   @default("completed")
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+}
+
+model Connection {
+  id             String           @id @default(cuid())
+  organizationId String
+  connectorId    String
+  connectorName  String
+  name           String
+  status         ConnectionStatus @default(NOT_CONFIGURED)
+  capabilities   Json             @default("[]")
+  secretRef      String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model Credential {
+  id             String       @id @default(cuid())
+  organizationId String
+  provider       String
+  label          String
+  encryptedData  String
+  keyVersion     String       @default("v1")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model SocialAccount {
+  id             String         @id @default(cuid())
+  organizationId String
+  platform       SocialPlatform
+  username       String
+  accountLabel   String
+  credentialRef  String?
+  status         String         @default("connected")
+  analytics      Json           @default("{}")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  posts          Post[]
+  metrics        SocialMetric[]
+}
+
+model Post {
+  id              String         @id @default(cuid())
+  organizationId  String
+  socialAccountId String?
+  title           String
+  caption         String
+  hashtags        Json           @default("[]")
+  mediaUrls       Json           @default("[]")
+  status          ContentStatus  @default(DRAFT)
+  publishedAt     DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  socialAccount   SocialAccount? @relation(fields: [socialAccountId], references: [id], onDelete: SetNull)
+  schedule        PostSchedule?
+}
+
+model PostSchedule {
+  id          String   @id @default(cuid())
+  postId      String   @unique
+  scheduledAt DateTime
+  timezone    String   @default("UTC")
+  status      String   @default("scheduled")
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model SocialMetric {
+  id              String        @id @default(cuid())
+  socialAccountId String
+  label           String
+  value           Float
+  recordedAt      DateTime      @default(now())
+  socialAccount   SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+}
+
+model ContentAsset {
+  id             String       @id @default(cuid())
+  organizationId String
+  title          String
+  type           ContentType
+  prompt         String?
+  body           String?
+  hashtags       Json         @default("[]")
+  template       Json         @default("{}")
+  fileId         String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  file           FileAsset?   @relation(fields: [fileId], references: [id], onDelete: SetNull)
+}
+
+model GenerationRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  provider  String
+  model     String
+  prompt    String
+  status    String   @default("queued")
+  output    Json     @default("{}")
+  costCents Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SEOProject {
+  id             String          @id @default(cuid())
+  organizationId String
+  name           String
+  website        String
+  settings       Json            @default("{}")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  audits         WebsiteAudit[]
+  keywords       Keyword[]
+  clusters       KeywordCluster[]
+  reports        SEOReport[]
+  backlinks      Backlink[]
+}
+
+model WebsiteAudit {
+  id           String     @id @default(cuid())
+  seoProjectId String
+  status       String     @default("queued")
+  score        Int        @default(0)
+  findings     Json       @default("[]")
+  createdAt    DateTime   @default(now())
+  seoProject   SEOProject @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+}
+
+model Keyword {
+  id           String          @id @default(cuid())
+  seoProjectId String
+  clusterId    String?
+  phrase       String
+  volume       Int             @default(0)
+  difficulty   Int             @default(0)
+  intent       String          @default("informational")
+  seoProject   SEOProject      @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  cluster      KeywordCluster? @relation(fields: [clusterId], references: [id], onDelete: SetNull)
+}
+
+model KeywordCluster {
+  id           String     @id @default(cuid())
+  seoProjectId String
+  name         String
+  intent       String
+  keywords     Keyword[]
+  seoProject   SEOProject @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+}
+
+model SEOReport {
+  id           String     @id @default(cuid())
+  seoProjectId String
+  name         String
+  status       String     @default("ready")
+  data         Json       @default("{}")
+  createdAt    DateTime   @default(now())
+  seoProject   SEOProject @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+}
+
+model Backlink {
+  id           String     @id @default(cuid())
+  seoProjectId String
+  sourceUrl    String
+  targetUrl    String
+  authority    Int        @default(0)
+  status       String     @default("active")
+  seoProject   SEOProject @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+}
+
+model Competitor {
+  id             String             @id @default(cuid())
+  organizationId String
+  name           String
+  website        String
+  metadata       Json               @default("{}")
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  reports        CompetitorReport[]
+  metrics        CompetitorMetric[]
+}
+
+model CompetitorReport {
+  id           String     @id @default(cuid())
+  competitorId String
+  summary      String
+  data         Json       @default("{}")
+  createdAt    DateTime   @default(now())
+  competitor   Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+}
+
+model CompetitorMetric {
+  id           String     @id @default(cuid())
+  competitorId String
+  label        String
+  value        Float
+  recordedAt   DateTime   @default(now())
+  competitor   Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+}
+
+model AdAccount {
+  id             String       @id @default(cuid())
+  organizationId String
+  platform       String
+  accountName    String
+  credentialRef  String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  campaigns      Campaign[]
+}
+
+model Campaign {
+  id          String     @id @default(cuid())
+  adAccountId String
+  name        String
+  status      String     @default("active")
+  budgetCents Int        @default(0)
+  metadata    Json       @default("{}")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  adAccount   AdAccount  @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
+  metrics     AdMetric[]
+}
+
+model AdMetric {
+  id         String   @id @default(cuid())
+  campaignId String
+  label      String
+  value      Float
+  recordedAt DateTime @default(now())
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+}
+
+model ContentCalendar {
+  id             String        @id @default(cuid())
+  organizationId String
+  name           String
+  timezone       String        @default("UTC")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  items          ContentItem[]
+}
+
+model ContentItem {
+  id          String          @id @default(cuid())
+  calendarId  String
+  title       String
+  type        ContentType
+  platform    SocialPlatform
+  date        DateTime
+  status      ContentStatus   @default(DRAFT)
+  caption     String          @default("")
+  hashtags    Json            @default("[]")
+  calendar    ContentCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+}
+
+model FileAsset {
+  id          String         @id @default(cuid())
+  userId      String
+  filename    String
+  mimeType    String
+  size        Int
+  storageKey  String
+  url         String
+  createdAt   DateTime       @default(now())
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contentAssets ContentAsset[]
+}
+
+model Notification {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String?
+  title          String
+  description    String
+  tone           String       @default("info")
+  read           Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Subscription {
+  id             String           @id @default(cuid())
+  organizationId String
+  plan           OrganizationPlan
+  status         String           @default("active")
+  currentPeriodEnd DateTime?
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model UsageEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  type           String
+  quantity       Int          @default(1)
+  metadata       Json         @default("{}")
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model SystemLog {
+  id        String   @id @default(cuid())
+  level     String
+  message   String
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+}

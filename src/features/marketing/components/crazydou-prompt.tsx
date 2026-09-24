@@ -38,8 +38,8 @@ export function CrazydouPrompt({ className }: { className?: string }) {
 
   return (
     <div className={cn("mx-auto w-full max-w-[820px]", className)}>
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2 shadow-[0_20px_60px_-24px_rgba(124,58,237,0.35)] backdrop-blur-md">
-        <div className="flex items-center gap-2 px-3 pt-2 text-xs font-medium text-white/50">
+      <div className="rounded-2xl border border-border bg-surface p-2 shadow-[0_20px_60px_-24px_rgba(124,58,237,0.22)] backdrop-blur-md">
+        <div className="flex items-center gap-2 px-3 pt-2 text-xs font-medium text-muted-foreground">
           <Sparkles className="size-3.5 text-accent-purple" /> Ask Crazydou
         </div>
         <textarea
@@ -53,30 +53,30 @@ export function CrazydouPrompt({ className }: { className?: string }) {
           }}
           placeholder={prompt ? "" : `What do you want Crazydou to do? e.g. "${EXAMPLES[exampleIndex]}"`}
           rows={2}
-          className="w-full resize-none bg-transparent px-3 py-2 text-base text-white placeholder:text-white/35 focus:outline-none"
+          className="w-full resize-none bg-transparent px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
         <div className="flex items-center gap-1 px-2 pb-2">
           <button
             type="button"
-            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-white/50 hover:bg-white/5 hover:text-white/80"
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-surface-hover hover:text-foreground"
           >
             <Paperclip className="size-3.5" /> Attach
           </button>
           <button
             type="button"
-            className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-white/50 hover:bg-white/5 hover:text-white/80 sm:flex"
+            className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-surface-hover hover:text-foreground sm:flex"
           >
             <Sparkles className="size-3.5" /> Model
           </button>
           <button
             type="button"
-            className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-white/50 hover:bg-white/5 hover:text-white/80 sm:flex"
+            className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-surface-hover hover:text-foreground sm:flex"
           >
             <Wrench className="size-3.5" /> Tools
           </button>
           <button
             type="button"
-            className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-white/50 hover:bg-white/5 hover:text-white/80 sm:flex"
+            className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-surface-hover hover:text-foreground sm:flex"
             aria-label="Voice input"
           >
             <Mic className="size-3.5" />
@@ -106,7 +106,7 @@ export function CrazydouPrompt({ className }: { className?: string }) {
               setPrompt(example);
               handleSubmit(example);
             }}
-            className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs text-white/60 transition-colors duration-[var(--duration-fast)] hover:bg-white/[0.08] hover:text-white"
+            className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-surface-hover hover:text-foreground"
           >
             {example}
           </button>

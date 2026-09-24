@@ -10,7 +10,7 @@ export function AdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden w-56 shrink-0 flex-col border-r border-border bg-surface lg:flex">
+    <aside className="hidden w-56 shrink-0 flex-col border-r border-border bg-surface-raised lg:flex">
       <div className="flex h-12 items-center gap-2 border-b border-border px-4">
         <div className="flex size-6 items-center justify-center rounded-md bg-danger/15 text-danger">
           <ShieldAlert className="size-3.5" aria-hidden="true" />
@@ -30,11 +30,11 @@ export function AdminSidebar() {
                     "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors duration-[var(--duration-fast)]",
                     active
                       ? "bg-danger/10 text-foreground font-medium"
-                      : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+                      : "text-foreground/72 hover:bg-surface-hover hover:text-foreground",
                   )}
                 >
-                  <Icon className="size-4" aria-hidden="true" />
-                  {item.label}
+                  <Icon className={cn("size-4", active ? "text-danger" : "text-foreground/65")} aria-hidden="true" />
+                  <span className="truncate">{item.label}</span>
                 </Link>
               </li>
             );

@@ -16,7 +16,7 @@ const AGENTS = [
 function Connector() {
   return (
     <div
-      className="signal-connector relative h-4 w-px bg-gradient-to-b from-white/25 to-white/5"
+      className="signal-connector relative h-4 w-px bg-gradient-to-b from-border-strong to-border"
       aria-hidden="true"
     />
   );
@@ -39,10 +39,10 @@ function Pill({
     <div
       className={
         accent
-          ? "flex items-center gap-2 rounded-full border border-accent-purple/40 bg-gradient-to-r from-accent-purple/25 to-accent-blue/20 px-4 py-2 text-sm font-medium text-white shadow-[0_0_24px_-8px_rgba(168,85,247,0.6)]"
+            ? "flex items-center gap-2 rounded-full border border-accent-purple/40 bg-gradient-to-r from-accent-purple/15 to-accent-blue/15 px-4 py-2 text-sm font-medium text-foreground shadow-[0_0_24px_-8px_rgba(168,85,247,0.28)]"
           : small
-            ? "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-white/85"
-            : "flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-sm font-medium text-white/90"
+            ? "flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground"
+            : "flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-sm font-medium text-foreground"
       }
     >
       {colorClass ? (
@@ -69,7 +69,7 @@ export function AgentRouterGraphic() {
   return (
     <div
       ref={scope}
-      className="relative flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-8"
+      className="relative flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface px-6 py-8 shadow-sm"
     >
       <Pill label="Prompt" icon={Sparkles} small />
       <Connector />
@@ -80,7 +80,7 @@ export function AgentRouterGraphic() {
       <div className="flex flex-wrap items-start justify-center gap-2.5">
         {AGENTS.map((agent) => (
           <div key={agent.label} className="flex flex-col items-center gap-2">
-            <div className="signal-connector relative h-3 w-px bg-white/15" aria-hidden="true" />
+            <div className="signal-connector relative h-3 w-px bg-border-strong" aria-hidden="true" />
             <Pill label={agent.label} icon={agent.icon} colorClass={agent.colorClass} small />
           </div>
         ))}

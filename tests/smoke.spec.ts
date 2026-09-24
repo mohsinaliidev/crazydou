@@ -35,6 +35,18 @@ test.describe("Core navigation", () => {
     await expect(page.getByText("Active automations")).toBeVisible();
   });
 
+  test("dashboard workflow previews stay readable and open", async ({ page }) => {
+    await page.goto("/dashboard");
+    await expect(page.getByText("Manual Trigger", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Keyword Research", { exact: true }).first()).toBeVisible();
+    await page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "Recent workflows" }) })
+      .getByRole("link", { name: /SEO Content Engine/ })
+      .click();
+    await expect(page).toHaveURL(/\/automations\/wf-seo-content-engine$/);
+  });
+
   test("sidebar navigation works", async ({ page, isMobile }) => {
     test.skip(isMobile, "Desktop sidebar only — mobile uses the bottom nav / sheet, asserted separately.");
     await page.goto("/dashboard");

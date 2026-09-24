@@ -26,7 +26,7 @@ const ORGANIZATION_JSON_LD = {
 
 export default function MarketingHome() {
   return (
-    <div className="flex min-h-full flex-col bg-[#07060b]">
+    <div className="flex min-h-full flex-col bg-background">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }}
@@ -73,7 +73,7 @@ export default function MarketingHome() {
             stackIndex={1}
           />
           <StudioShowcase
-            tone="dark"
+            tone="light"
             eyebrow="Developer Studio"
             heading={"Code when you need it.\nAgents when you don't."}
             description="A developer agent implements a scoped task, runs tests, and opens a pull request for human review — on your repository, your branch."

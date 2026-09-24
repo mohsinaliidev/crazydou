@@ -15,7 +15,7 @@ import type { WorkflowEdgeRecord, WorkflowNodeRecord } from "@/types";
 export function MiniWorkflow({
   nodes,
   edges,
-  tone = "dark",
+  tone = "light",
   className,
   animateReveal = false,
 }: {
@@ -37,13 +37,16 @@ export function MiniWorkflow({
   const branchNodes = nodes.filter((node) => branchLeafIds.has(node.id));
 
   return (
-    <div className={cn("group/flow flex flex-wrap items-center gap-2", className)}>
+    <div data-tone={tone} className={cn("group/flow flex flex-wrap items-center gap-2", className)}>
       {mainChain.map((node, index) => (
         <div key={node.id} className="flex items-center gap-2">
           <WorkflowPill node={node} tone={tone} index={index} animateReveal={animateReveal} />
           {index < mainChain.length - 1 && (
             <ArrowRight
-              className={cn("size-3.5 shrink-0", tone === "dark" ? "text-white/25" : "text-black/20")}
+              className={cn(
+                "workflow-arrow size-3.5 shrink-0",
+                tone === "dark" ? "text-white/25" : "text-black/20",
+              )}
               aria-hidden="true"
             />
           )}
@@ -52,7 +55,10 @@ export function MiniWorkflow({
       {branchNodes.length > 0 && (
         <>
           <ArrowRight
-            className={cn("size-3.5 shrink-0", tone === "dark" ? "text-white/25" : "text-black/20")}
+            className={cn(
+              "workflow-arrow size-3.5 shrink-0",
+              tone === "dark" ? "text-white/25" : "text-black/20",
+            )}
             aria-hidden="true"
           />
           <div className="flex flex-col gap-1.5">
@@ -63,7 +69,7 @@ export function MiniWorkflow({
                   {edgeLabel && (
                     <span
                       className={cn(
-                        "text-[10px] uppercase tracking-wide",
+                        "workflow-branch-label text-[10px] uppercase tracking-wide",
                         tone === "dark" ? "text-white/35" : "text-black/35",
                       )}
                     >
@@ -103,13 +109,9 @@ function WorkflowPill({
   return (
     <div
       className={cn(
-        "flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors duration-[var(--duration-normal)]",
+        "workflow-pill flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors duration-[var(--duration-normal)]",
         tone === "dark"
           ? "border-white/10 bg-white/[0.04] text-white/90"
-          // Explicit color, not text-foreground: the marketing homepage's
-          // "light" sections are a manually-forced white background while
-          // the app's global theme defaults to dark, so the semantic
-          // --foreground token still resolves to near-white here.
           : "border-black/10 bg-black/[0.03] text-neutral-900",
         animateReveal &&
           (tone === "dark"

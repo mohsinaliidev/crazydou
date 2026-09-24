@@ -1,5 +1,6 @@
 import { getApiMode } from "@/lib/config";
 import { hybridAdapter } from "./hybrid-adapter";
+import { httpAdapter } from "./http-adapter";
 import type { CrazydouApiAdapter } from "./adapter";
 
 /**
@@ -15,9 +16,7 @@ import type { CrazydouApiAdapter } from "./adapter";
 function resolveAdapter(): CrazydouApiAdapter {
   const mode = getApiMode();
   if (mode === "http") {
-    throw new Error(
-      "NEXT_PUBLIC_API_MODE=http is set but no full HttpAdapter is implemented yet. Use mock mode for Phase 1.",
-    );
+    return httpAdapter;
   }
   return hybridAdapter;
 }

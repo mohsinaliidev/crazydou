@@ -23,7 +23,7 @@ export function MobileNavSheet() {
         <nav className="flex-1 overflow-y-auto px-2 py-2">
           {NAV_SECTIONS.map((section) => (
             <div key={section.label} className="mb-3">
-              <p className="px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+              <p className="px-2 pb-1 text-[11px] font-medium tracking-wide text-foreground/60 uppercase">
                 {section.label}
               </p>
               <ul className="space-y-0.5">
@@ -38,12 +38,12 @@ export function MobileNavSheet() {
                         className={cn(
                           "flex items-center gap-2.5 rounded-md px-2 py-2 text-sm",
                           active
-                            ? "bg-accent-purple/10 font-medium text-foreground"
-                            : "text-muted-foreground",
+                            ? "bg-accent-purple/12 font-medium text-foreground"
+                            : "text-foreground/75 hover:bg-surface-hover hover:text-foreground",
                         )}
                       >
-                        <Icon className="size-4" aria-hidden="true" />
-                        {item.label}
+                        <Icon className={cn("size-4", active ? "text-accent-purple" : "text-foreground/65")} aria-hidden="true" />
+                        <span className="truncate">{item.label}</span>
                       </Link>
                     </li>
                   );
@@ -69,7 +69,7 @@ export function MobileBottomNav() {
   }
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-border bg-surface-raised/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-18px_rgba(15,23,42,0.35)] lg:hidden">
       {MOBILE_NAV_ITEMS.slice(0, 2).map((item) => (
         <MobileNavLink key={item.href} item={item} active={pathname === item.href} />
       ))}
@@ -88,7 +88,7 @@ export function MobileBottomNav() {
       <button
         type="button"
         onClick={() => setAiDrawerOpen(true)}
-        className="flex min-w-11 flex-col items-center justify-center gap-0.5 text-[11px] text-muted-foreground"
+        className="flex min-w-11 flex-col items-center justify-center gap-0.5 text-[11px] text-foreground/75"
       >
         <Sparkles className="size-5" />
         AI
@@ -110,7 +110,7 @@ function MobileNavLink({
       href={item.href}
       className={cn(
         "flex min-w-11 flex-col items-center justify-center gap-0.5 text-[11px]",
-        active ? "text-accent-purple" : "text-muted-foreground",
+        active ? "text-accent-purple" : "text-foreground/75",
       )}
     >
       <Icon className="size-5" />

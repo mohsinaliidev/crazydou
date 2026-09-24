@@ -32,7 +32,7 @@ export function StudioShowcase({
     <section
       className={cn(
         "py-16 sm:py-24",
-        dark ? "bg-[#07060b]" : "bg-white",
+        dark ? "bg-background" : "bg-white",
         // Sticky + z-index only — no forced min-h-screen. A full extra
         // viewport per stacked section made the homepage scroll for far
         // too long; natural content height keeps the layering cue without
@@ -60,12 +60,12 @@ export function StudioShowcase({
             <h2
               className={cn(
                 "mt-2 text-2xl font-semibold tracking-tight whitespace-pre-line sm:text-3xl",
-                dark ? "text-white" : "text-neutral-900",
+                dark ? "text-foreground" : "text-neutral-900",
               )}
             >
               {heading}
             </h2>
-            <p className={cn("mt-3 max-w-md text-sm", dark ? "text-white/55" : "text-neutral-500")}>
+            <p className={cn("mt-3 max-w-md text-sm", dark ? "text-muted-foreground" : "text-neutral-500")}>
               {description}
             </p>
             <Link
@@ -81,7 +81,7 @@ export function StudioShowcase({
           <div
             className={cn(
               "rounded-2xl border p-4 sm:p-6",
-              dark ? "border-white/10 bg-white/[0.02]" : "border-neutral-200 bg-neutral-50",
+              dark ? "border-border bg-surface" : "border-neutral-200 bg-neutral-50",
             )}
           >
             {visual}

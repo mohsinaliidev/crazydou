@@ -56,12 +56,12 @@ function RecentWorkflowRow({ workflow }: { workflow: WorkflowSummary }) {
         />
       </div>
       {record ? (
-        <div className="mt-1.5 overflow-x-hidden">
+        <div className="dashboard-mini-flow mt-1.5 min-w-0 overflow-hidden">
           <MiniWorkflow
             nodes={record.nodes.slice(0, 4)}
             edges={[]}
-            tone="dark"
-            className="text-[10px] text-foreground [&_svg]:size-2"
+            tone="light"
+            className="text-xs text-foreground [&_.workflow-arrow]:!size-3.5 [&_.workflow-arrow]:!text-foreground/30 [&_.workflow-pill]:!border-border [&_.workflow-pill]:!bg-surface-hover [&_.workflow-pill]:!text-foreground [&_.workflow-pill_svg]:!size-2.5"
           />
         </div>
       ) : (

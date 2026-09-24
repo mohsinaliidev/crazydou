@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 
 export function AdminTopbar() {
   return (
-    <header className="flex h-12 items-center gap-2 border-b border-border bg-surface px-3 sm:px-4">
+    <header className="flex h-12 items-center gap-2 border-b border-border bg-surface-raised/95 px-3 shadow-sm shadow-slate-950/[0.03] sm:px-4">
       <Button variant="ghost" size="sm" className="gap-1.5" nativeButton={false} render={<Link href="/dashboard" />}>
         <ArrowLeft className="size-3.5" /> Exit admin
       </Button>
