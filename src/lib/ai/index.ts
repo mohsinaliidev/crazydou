@@ -3,7 +3,14 @@ import { OllamaProvider } from "./ollama-provider";
 import { OllamaVisionProvider } from "./ollama-vision-provider";
 import { StableDiffusionProvider } from "./stable-diffusion-provider";
 import { TTSProvider } from "./tts-provider";
-import type { AIImageProvider, AITextProvider, AIVisionProvider, AIVoiceProvider } from "./types";
+import { WhisperProvider } from "./stt-provider";
+import type {
+  AIImageProvider,
+  AISpeechToTextProvider,
+  AITextProvider,
+  AIVisionProvider,
+  AIVoiceProvider,
+} from "./types";
 
 const mock = new MockProvider();
 
@@ -11,6 +18,7 @@ let textProvider: AITextProvider | undefined;
 let imageProvider: AIImageProvider | undefined;
 let voiceProvider: AIVoiceProvider | undefined;
 let visionProvider: AIVisionProvider | undefined;
+let sttProvider: AISpeechToTextProvider | undefined;
 
 export function getAITextProvider(): AITextProvider {
   if (!textProvider) {
@@ -61,4 +69,14 @@ export function getAIVisionProvider(): AIVisionProvider {
   return visionProvider;
 }
 
-export type { AITextProvider, AIImageProvider, AIVoiceProvider, AIVisionProvider };
+export function getAISpeechToTextProvider(): AISpeechToTextProvider {
+  if (!sttProvider) {
+    sttProvider =
+      process.env.AI_STT_PROVIDER === "whisper"
+        ? new WhisperProvider(process.env.STT_BASE_URL ?? "http://localhost:5004")
+        : mock;
+  }
+  return sttProvider;
+}
+
+export type { AITextProvider, AIImageProvider, AIVoiceProvider, AIVisionProvider, AISpeechToTextProvider };

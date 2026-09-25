@@ -1,5 +1,6 @@
 import type {
   AIImageProvider,
+  AISpeechToTextProvider,
   AITextProvider,
   AIVisionProvider,
   AIVoiceProvider,
@@ -11,12 +12,14 @@ import type {
 } from "./types";
 
 /**
- * Stands in for Ollama / Stable Diffusion / TTS before the VPS exists.
- * Every route that touches AI generation works end-to-end against this
- * provider — swapping AI_TEXT_PROVIDER etc. to the real thing later
+ * Stands in for Ollama / Stable Diffusion / TTS / Whisper before the VPS
+ * exists. Every route that touches AI generation works end-to-end against
+ * this provider — swapping AI_TEXT_PROVIDER etc. to the real thing later
  * requires no route changes.
  */
-export class MockProvider implements AITextProvider, AIImageProvider, AIVoiceProvider, AIVisionProvider {
+export class MockProvider
+  implements AITextProvider, AIImageProvider, AIVoiceProvider, AIVisionProvider, AISpeechToTextProvider
+{
   readonly name = "mock";
 
   async generateText(
@@ -66,6 +69,10 @@ export class MockProvider implements AITextProvider, AIImageProvider, AIVoicePro
 
   async describeImage(): Promise<string> {
     return "[mock vision] A description would appear here once a vision model (e.g. llava) is the active provider.";
+  }
+
+  async transcribe(): Promise<string> {
+    return "[mock transcription] Real text would appear here once Whisper is the active provider.";
   }
 }
 

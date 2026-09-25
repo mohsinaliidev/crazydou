@@ -13,9 +13,13 @@ import { Check, Copy } from "lucide-react";
  * code blocks render as distinct, syntax-highlighted, copyable blocks
  * instead of running into the surrounding prose.
  */
-export function MarkdownMessage({ content }: { content: string }) {
+export function MarkdownMessage({ content, invert = false }: { content: string; invert?: boolean }) {
   return (
-    <div className="prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed prose-pre:p-0 prose-pre:bg-transparent">
+    <div
+      className={`prose prose-sm max-w-none prose-p:leading-relaxed prose-pre:p-0 prose-pre:bg-transparent prose-img:my-0 prose-img:max-h-64 prose-img:rounded-lg ${
+        invert ? "prose-invert" : "dark:prose-invert"
+      }`}
+    >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{

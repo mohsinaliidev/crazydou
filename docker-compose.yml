@@ -133,6 +133,21 @@ services:
     ports:
       - "127.0.0.1:5002:5002" # not public — the app/worker reach it over the internal network
 
+  stt:
+    build:
+      context: ./services/stt
+    restart: unless-stopped
+    # Whisper "base" on CPU is real work per request (a few seconds for a
+    # short clip) — capped from the day this service is introduced, not
+    # added later after finding out the hard way (see the note at the top
+    # of this file).
+    mem_limit: 1.5g
+    cpus: 1.5
+    pids_limit: 128
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:5004:5004" # not public — the app reaches it over the internal network
+
   lighthouse:
     build:
       context: ./services/lighthouse

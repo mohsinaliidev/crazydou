@@ -54,3 +54,9 @@ export interface AIVisionProvider {
   /** Real image understanding via a multimodal model — not a filename/context guess. */
   describeImage(imageBase64: string, mimeType: string, prompt?: string): Promise<string>;
 }
+
+export interface AISpeechToTextProvider {
+  readonly name: string;
+  /** Real transcription via a self-hosted Whisper model — not a stub. */
+  transcribe(audio: Blob, fileName: string): Promise<string>;
+}
