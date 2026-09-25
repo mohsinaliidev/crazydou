@@ -5,51 +5,17 @@ const COLUMNS = [
   {
     heading: "Product",
     links: [
-      { label: "Automations", href: "/automations" },
-      { label: "Agents", href: "/agents" },
-      { label: "Models", href: "/models" },
-      { label: "Runs", href: "/runs" },
-      { label: "Templates", href: "/community" },
+      { label: "Chat", href: "/chat" },
+      { label: "SEO Studio", href: "/seo" },
+      { label: "Social Studio", href: "/social" },
     ],
   },
   {
-    heading: "Studios",
+    heading: "Account",
     links: [
-      { label: "SEO", href: "/seo" },
-      { label: "Marketing", href: "/marketing" },
-      { label: "Social", href: "/social" },
-      { label: "China", href: "/china" },
-      { label: "Media", href: "/media" },
-      { label: "Developer", href: "/developer" },
-    ],
-  },
-  {
-    heading: "Platform",
-    links: [
-      { label: "Apps", href: "/apps" },
-      { label: "Connections", href: "/connections" },
-      { label: "API", href: "/settings" },
-      { label: "MCP", href: "/tools" },
-      { label: "Community", href: "/community" },
-    ],
-  },
-  {
-    heading: "Resources",
-    links: [
-      { label: "Documentation", href: "/community" },
-      { label: "Experts", href: "/experts" },
-      { label: "Pricing", href: "/community" },
-      { label: "Help", href: "/community" },
-    ],
-  },
-  {
-    heading: "Company",
-    links: [
-      { label: "About", href: "/" },
-      { label: "Contact", href: "/experts" },
-      { label: "Privacy", href: "/" },
-      { label: "Terms", href: "/" },
-      { label: "Security", href: "/" },
+      { label: "Sign in", href: "/login" },
+      { label: "Get started", href: "/register" },
+      { label: "Settings", href: "/settings" },
     ],
   },
 ];
@@ -73,15 +39,15 @@ export function MarketingFooter() {
         aria-hidden="true"
       />
       <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="lg:col-span-1">
+        <div className="grid gap-8 sm:grid-cols-3">
+          <div>
             <div className="flex items-center gap-2">
               <div className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-accent-purple to-accent-blue text-white">
                 <Sparkles className="size-3.5" />
               </div>
               <span className="text-sm font-semibold text-foreground">Crazydou</span>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">AI Work Operating System</p>
+            <p className="mt-2 max-w-40 text-xs text-muted-foreground">Self-hosted SEO and social automation.</p>
           </div>
 
           {COLUMNS.map((column) => (

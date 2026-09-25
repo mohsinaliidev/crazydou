@@ -15,7 +15,7 @@ const ORGANIZATION_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "Organization",
   name: "Crazydou",
-  description: "AI Work Operating System — automate, build, and operate with AI.",
+  description: "Self-hosted SEO and social media automation, with a chat assistant built in.",
   url: "https://crazydou.com",
 };
 

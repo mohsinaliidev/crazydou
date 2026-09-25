@@ -27,7 +27,7 @@ export default function LoginPage() {
       setError("Incorrect email or password.");
       return;
     }
-    router.push("/chat");
+    router.push("/overview");
     router.refresh();
   }
 
@@ -42,6 +42,7 @@ export default function LoginPage() {
             <Sparkles className="size-5" />
           </span>
           <h1 className="text-lg font-semibold tracking-tight">Sign in to Crazydou</h1>
+          <p className="text-xs text-muted-foreground">Self-hosted SEO and social automation.</p>
         </div>
 
         <label className="flex flex-col gap-1.5 text-sm">

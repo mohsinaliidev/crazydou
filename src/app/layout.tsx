@@ -17,22 +17,22 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Crazydou — AI Work Operating System",
+    default: "Crazydou — SEO & Social Media Automation",
     template: "%s — Crazydou",
   },
   description:
-    "Automate. Build. Operate. With AI. Crazydou combines visual workflow automation, AI agents, models, and connectors into one work operating system.",
+    "Self-hosted SEO and social media automation: real site crawls, keyword research, and AI-generated content — plus a ChatGPT-style assistant, all on models you host yourself.",
   metadataBase: new URL("https://crazydou.com"),
   openGraph: {
-    title: "Crazydou — AI Work Operating System",
-    description: "Automate. Build. Operate. With AI.",
+    title: "Crazydou — SEO & Social Media Automation",
+    description: "Self-hosted SEO and social automation, with a chat assistant built in.",
     siteName: "Crazydou",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Crazydou — AI Work Operating System",
-    description: "Automate. Build. Operate. With AI.",
+    title: "Crazydou — SEO & Social Media Automation",
+    description: "Self-hosted SEO and social automation, with a chat assistant built in.",
   },
 };
 

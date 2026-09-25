@@ -47,21 +47,22 @@ export function HeroSection() {
 
       <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6">
         <div className="hero-badge mx-auto mb-5 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs text-muted-foreground shadow-sm">
-          <Compass className="size-3" /> AI Work Operating System
+          <Compass className="size-3" /> Self-hosted, no per-request limits
         </div>
         <h1 className="text-5xl font-semibold tracking-tight text-foreground sm:text-7xl">
-          <span className="hero-line block">AI work you can see,</span>
+          <span className="hero-line block">SEO and social content,</span>
           <span className="hero-line block">
-            control and{" "}
+            actually{" "}
             <span className="bg-gradient-to-r from-accent-purple via-accent-blue to-accent-cyan bg-clip-text font-mono font-medium text-transparent italic">
-              automate
+              automated
             </span>
             .
           </span>
         </h1>
         <p className="hero-description mx-auto mt-4 max-w-xl text-sm text-muted-foreground sm:text-base">
-          Crazydou combines AI agents, visual automation, and real connectors — for SEO, marketing,
-          development, China platforms, and media — into one operating system for AI-powered work.
+          Crazydou crawls your site, expands and clusters keywords, and generates captions, images
+          and voice-overs — with a chat assistant alongside it — all running on models you host
+          yourself.
         </p>
 
         <div className="hero-cta mt-7 flex flex-wrap items-center justify-center gap-2.5">

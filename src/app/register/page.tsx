@@ -42,7 +42,7 @@ export default function RegisterPage() {
       return;
     }
 
-    router.push("/chat");
+    router.push("/overview");
     router.refresh();
   }
 
@@ -57,6 +57,7 @@ export default function RegisterPage() {
             <Sparkles className="size-5" />
           </span>
           <h1 className="text-lg font-semibold tracking-tight">Create your account</h1>
+          <p className="text-xs text-muted-foreground">Self-hosted SEO and social automation.</p>
         </div>
 
         <label className="flex flex-col gap-1.5 text-sm">
