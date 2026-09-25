@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { MessageSquare, Search, Settings } from "lucide-react";
+import { MessageSquare, Search, Settings, Sparkles } from "lucide-react";
 
 export interface NavItem {
   label: string;
@@ -18,6 +18,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: "Chat", href: "/chat", icon: MessageSquare },
       { label: "SEO Studio", href: "/seo", icon: Search },
+      { label: "Social Studio", href: "/social", icon: Sparkles },
     ],
   },
   {
@@ -29,5 +30,6 @@ export const NAV_SECTIONS: NavSection[] = [
 export const MOBILE_NAV_ITEMS: NavItem[] = [
   { label: "Chat", href: "/chat", icon: MessageSquare },
   { label: "SEO", href: "/seo", icon: Search },
+  { label: "Social", href: "/social", icon: Sparkles },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
