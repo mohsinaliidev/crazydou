@@ -3,7 +3,6 @@
 import { useState } from "react";
 import {
   CheckCircle2,
-  ImageIcon,
   Loader2,
   Mic,
   Megaphone,
@@ -44,12 +43,20 @@ import {
 } from "@/features/social/api/hooks";
 import type { ContentItem, ContentType } from "@/features/social/api/client";
 
+// Image and ad-creative generation exist in the API but still run against a
+// placeholder image provider (Stable Diffusion isn't enabled), so they're not
+// offered here rather than producing fake pictures.
 const CONTENT_TYPES: { value: ContentType; label: string; icon: typeof Sparkles }[] = [
   { value: "CAPTION", label: "Caption + hashtags", icon: MessageSquareText },
-  { value: "IMAGE", label: "Image", icon: ImageIcon },
   { value: "VOICE", label: "Voice-over", icon: Mic },
-  { value: "AD", label: "Ad creative", icon: Megaphone },
 ];
+// Existing items of a type that's no longer offered still need a label.
+const TYPE_LABELS: Record<ContentType, string> = {
+  CAPTION: "Caption + hashtags",
+  VOICE: "Voice-over",
+  IMAGE: "Image",
+  AD: "Ad creative",
+};
 
 const STATUS_TONE: Record<ContentItem["status"], "neutral" | "info" | "warning" | "success" | "danger"> = {
   DRAFT: "neutral",
@@ -65,7 +72,7 @@ export function SocialStudio() {
     <div>
       <PageHeader
         title="Social Studio"
-        description="Generate captions, images, voice-overs and ad creative with the same self-hosted models as SEO — review before anything goes out."
+        description="Generate captions and voice-overs with the same self-hosted models as SEO — review before anything goes out."
       />
       <Tabs defaultValue="content" className="px-4 pt-3 sm:px-6">
         <TabsList>
@@ -101,7 +108,7 @@ function ContentTab() {
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-center">
         <Select value={type} onValueChange={(v) => setType(v as ContentType)}>
           <SelectTrigger className="sm:w-52">
-            <SelectValue />
+            <SelectValue>{(value: ContentType) => TYPE_LABELS[value] ?? value}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {CONTENT_TYPES.map((option) => (
@@ -150,7 +157,7 @@ function ContentTab() {
                 className="cursor-pointer"
                 onClick={() => setSelected(item)}
               >
-                <TableCell>{CONTENT_TYPES.find((t) => t.value === item.type)?.label ?? item.type}</TableCell>
+                <TableCell>{TYPE_LABELS[item.type] ?? item.type}</TableCell>
                 <TableCell className="max-w-xs truncate">{item.prompt ?? item.title ?? "—"}</TableCell>
                 <TableCell>
                   <StatusBadge
@@ -184,7 +191,7 @@ function ContentDetailDialog({ item, onClose }: { item: ContentItem | null; onCl
     <Dialog open={Boolean(item)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{CONTENT_TYPES.find((t) => t.value === item.type)?.label ?? item.type}</DialogTitle>
+          <DialogTitle>{TYPE_LABELS[item.type] ?? item.type}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-3">

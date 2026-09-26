@@ -107,7 +107,7 @@ function SocialCard() {
     <StudioCard
       icon={Sparkles}
       title="Social Studio"
-      description="Generate captions, images and voice-overs with the same local models — review before anything goes out."
+      description="Generate captions and voice-overs with the same local models — review before anything goes out."
       href="/social"
       cta={content.length === 0 ? "Generate your first post" : "Open Social Studio"}
     >

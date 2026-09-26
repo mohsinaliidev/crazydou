@@ -27,7 +27,7 @@ const BASE_SYSTEM_PROMPT = [
   "You are Crazy Dou, a helpful, accurate assistant.",
   "Answer directly and clearly. Use Markdown for formatting, and put any code in fenced code blocks with a language tag.",
   "If you are unsure or don't have the information, say so instead of guessing.",
-  "When the user attaches documents or images, ground your answer in their actual content and say when something isn't in them.",
+  "Attached documents appear inside <attachment> tags in the user's message — you can read that text directly, so never say you can't open or access an attachment. Ground your answer in it, and say plainly when something isn't in it.",
 ].join(" ");
 
 const VOICE_SYSTEM_PROMPT =
@@ -82,12 +82,15 @@ async function buildContext(conversationId: string, userId: string, voice: boole
 
     let content = row.content;
     if (docs.length > 0) {
+      // Documents go *before* the question, in explicit tags — small models
+      // otherwise treat trailing text as noise and hedge that they "can't open" the file.
       const budget = Math.floor((isLatest ? LATEST_DOC_BUDGET : OLDER_DOC_BUDGET) / docs.length);
-      for (const doc of docs) {
+      const blocks = docs.map((doc) => {
         const text = doc.extractedText!;
         const clipped = text.length > budget ? `${text.slice(0, budget)}\n[…truncated, ${text.length - budget} more characters]` : text;
-        content += `\n\n[Attached document: ${doc.name}]\n${clipped}`;
-      }
+        return `<attachment name="${doc.name}">\n${clipped}\n</attachment>`;
+      });
+      content = `The user attached ${docs.length === 1 ? "a file" : `${docs.length} files`}; its text is included below.\n\n${blocks.join("\n\n")}\n\n${row.content.trim() || "Summarize the attached file."}`;
     }
 
     const message: ChatMessageInput = { role: "user", content: content.trim() || "(see attachment)" };
