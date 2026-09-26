@@ -48,7 +48,16 @@ async def transcribe(audio: UploadFile = File(...)):
         tmp.write(data)
         tmp.flush()
 
-        segments, _info = get_model().transcribe(tmp.name, beam_size=1)
+        # vad_filter drops non-speech before decoding — without it Whisper
+        # invents text ("Thank you.", "you") for silence and background
+        # noise, which in hands-free voice mode means phantom user turns.
+        segments, info = get_model().transcribe(
+            tmp.name,
+            beam_size=1,
+            vad_filter=True,
+            vad_parameters={"min_silence_duration_ms": 500},
+            condition_on_previous_text=False,
+        )
         text = " ".join(segment.text.strip() for segment in segments).strip()
 
-    return {"text": text}
+    return {"text": text, "language": info.language}

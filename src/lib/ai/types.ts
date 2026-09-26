@@ -27,8 +27,19 @@ export interface VoiceGenerationResult {
 }
 
 export interface ChatMessageInput {
-  role: "user" | "assistant";
+  role: "system" | "user" | "assistant";
   content: string;
+  /** Base64 images for multimodal turns (vision-capable models only). */
+  images?: string[];
+}
+
+export interface ChatStreamOptions {
+  /** Overrides the provider's default text model (e.g. the vision model for image turns). */
+  model?: string;
+  /** Aborting this cancels the upstream generation — Stop must free the CPU, not just hide the output. */
+  signal?: AbortSignal;
+  /** Backend generation options (Ollama: num_predict, num_ctx, temperature...). */
+  options?: Record<string, number>;
 }
 
 export interface AITextProvider {
@@ -36,7 +47,7 @@ export interface AITextProvider {
   generateText(prompt: string, opts?: TextGenerationOptions): Promise<TextGenerationResult>;
   embed(text: string): Promise<number[]>;
   /** Yields response text incrementally, for a live-typing chat UI. */
-  chatStream(messages: ChatMessageInput[]): AsyncIterable<string>;
+  chatStream(messages: ChatMessageInput[], opts?: ChatStreamOptions): AsyncIterable<string>;
 }
 
 export interface AIImageProvider {

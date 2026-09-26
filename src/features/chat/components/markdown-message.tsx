@@ -13,13 +13,9 @@ import { Check, Copy } from "lucide-react";
  * code blocks render as distinct, syntax-highlighted, copyable blocks
  * instead of running into the surrounding prose.
  */
-export function MarkdownMessage({ content, invert = false }: { content: string; invert?: boolean }) {
+export function MarkdownMessage({ content }: { content: string }) {
   return (
-    <div
-      className={`prose prose-sm max-w-none prose-p:leading-relaxed prose-pre:p-0 prose-pre:bg-transparent prose-img:my-0 prose-img:max-h-64 prose-img:rounded-lg ${
-        invert ? "prose-invert" : "dark:prose-invert"
-      }`}
-    >
+    <div className="prose prose-invert max-w-none text-[15px] prose-p:leading-7 prose-p:my-3 prose-headings:font-semibold prose-headings:mt-5 prose-headings:mb-2 prose-li:my-1 prose-pre:p-0 prose-pre:bg-transparent prose-img:my-2 prose-img:max-h-72 prose-img:rounded-xl prose-a:text-accent-blue prose-a:no-underline hover:prose-a:underline prose-table:text-sm">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -30,7 +26,7 @@ export function MarkdownMessage({ content, invert = false }: { content: string; 
 
             if (!match) {
               return (
-                <code className="rounded bg-black/[.06] px-1 py-0.5 font-mono text-[0.85em] dark:bg-white/[.08]">
+                <code className="rounded-md bg-surface-hover px-1.5 py-0.5 font-mono text-[0.85em] before:content-none after:content-none">
                   {children}
                 </code>
               );
@@ -56,12 +52,12 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   }
 
   return (
-    <div className="not-prose my-3 overflow-hidden rounded-lg border border-black/10 dark:border-white/10">
-      <div className="flex items-center justify-between bg-black/[.04] px-3 py-1.5 text-xs text-black/60 dark:bg-white/[.06] dark:text-white/60">
+    <div className="not-prose my-4 overflow-hidden rounded-xl border border-border">
+      <div className="flex items-center justify-between bg-surface-raised px-4 py-2 text-xs text-muted-foreground">
         <span className="font-mono">{language}</span>
         <button
           onClick={handleCopy}
-          className="flex items-center gap-1 hover:text-black dark:hover:text-white"
+          className="flex items-center gap-1.5 hover:text-foreground"
         >
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
           {copied ? "Copied" : "Copy"}
@@ -70,7 +66,7 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
       <SyntaxHighlighter
         language={language}
         style={oneDark}
-        customStyle={{ margin: 0, borderRadius: 0, fontSize: "0.85em" }}
+        customStyle={{ margin: 0, borderRadius: 0, fontSize: "0.85em", background: "oklch(0.16 0 0)" }}
       >
         {code}
       </SyntaxHighlighter>

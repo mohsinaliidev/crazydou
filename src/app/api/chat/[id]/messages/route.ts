@@ -1,135 +1,61 @@
 import { z } from "zod";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth/session";
 import { handleRouteError, NotFoundError } from "@/lib/api/errors";
-import { getAITextProvider, getAIVisionProvider } from "@/lib/ai";
-import { persistDataUri } from "@/lib/storage/minio";
-
-// Ollama's default context window is small enough that dumping a whole
-// document in verbatim risks pushing the actual question out of context —
-// this keeps a large attached file from silently degrading answer quality.
-const MAX_FILE_TEXT_CHARS = 8_000;
+import { NDJSON_HEADERS, streamReply } from "@/lib/chat/generate";
 
 const bodySchema = z
   .object({
     content: z.string().max(8000).default(""),
-    image: z.object({ base64: z.string(), mimeType: z.string() }).optional(),
-    file: z.object({ name: z.string(), text: z.string() }).optional(),
+    attachmentIds: z.array(z.string()).max(6).default([]),
+    mode: z.enum(["fast", "balanced", "thorough"]).default("balanced"),
+    voice: z.boolean().default(false),
   })
-  .refine(
-    (data) => data.content.trim().length > 0 || data.image || data.file,
-    "Message cannot be empty"
-  );
+  .refine((d) => d.content.trim().length > 0 || d.attachmentIds.length > 0, "Message cannot be empty");
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const userId = await requireUserId();
     const { id: conversationId } = await params;
 
-    const conversation = await prisma.conversation.findFirst({
-      where: { id: conversationId, userId },
-      include: { messages: { orderBy: { createdAt: "asc" } } },
-    });
+    const conversation = await prisma.conversation.findFirst({ where: { id: conversationId, userId } });
     if (!conversation) throw new NotFoundError("Conversation not found");
 
-    const { content, image, file } = bodySchema.parse(await request.json());
+    const { content, attachmentIds, mode, voice } = bodySchema.parse(await request.json());
 
-    const encoder = new TextEncoder();
-
-    // Image turns are answered directly by the vision model (grounded in
-    // the actual pixels), not routed through the text model with a
-    // filename reference — that's the whole point of "more accurate
-    // results" from an attachment. llava's API here isn't wired for
-    // token streaming, so the reply arrives as one chunk instead of
-    // live-typing; the client shows an "analyzing image" state for that turn.
-    if (image) {
-      const imageUrl = await persistDataUri(`data:${image.mimeType};base64,${image.base64}`, `chat/${userId}/images`);
-      const storedUserContent = `![attachment](${imageUrl})${content ? `\n\n${content}` : ""}`;
-
-      await prisma.chatMessage.create({ data: { conversationId, role: "USER", content: storedUserContent } });
-      if (!conversation.title) {
-        await prisma.conversation.update({ where: { id: conversationId }, data: { title: content.slice(0, 60) || "Image" } });
-      }
-
-      const answer = await getAIVisionProvider().describeImage(
-        image.base64,
-        image.mimeType,
-        content.trim() || "Describe this image and answer anything relevant about it."
-      );
-      await prisma.chatMessage.create({ data: { conversationId, role: "ASSISTANT", content: answer } });
-      await prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
-
-      const stream = new ReadableStream({
-        start(controller) {
-          controller.enqueue(encoder.encode(answer));
-          controller.close();
-        },
-      });
-      return new Response(stream, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    // Only this user's not-yet-sent uploads can be attached.
+    const attachments = attachmentIds.length
+      ? await prisma.chatAttachment.findMany({ where: { id: { in: attachmentIds }, userId, messageId: null } })
+      : [];
+    if (attachments.length !== attachmentIds.length) {
+      return NextResponse.json({ error: "One of the attached files is no longer available — re-attach it." }, { status: 422 });
     }
 
-    // A text-file attachment stays on the normal streaming text path — only
-    // the model-facing prompt for this turn is augmented with the file's
-    // content; the stored/displayed message keeps just an attachment marker
-    // so the thread doesn't get cluttered with the whole file every time
-    // it's re-opened.
-    const truncatedFileText = file ? file.text.slice(0, MAX_FILE_TEXT_CHARS) : null;
-    const storedUserContent = file
-      ? `📎 **${file.name}**${content ? `\n\n${content}` : ""}`
-      : content;
-    const modelFacingContent = file
-      ? `Attached file "${file.name}":\n\n${truncatedFileText}\n\n---\n\n${content.trim() || "Summarize this file."}`
-      : content;
+    const userMessage = await prisma.$transaction(async (tx) => {
+      const message = await tx.chatMessage.create({ data: { conversationId, role: "USER", content: content.trim() } });
+      if (attachments.length > 0) {
+        await tx.chatAttachment.updateMany({ where: { id: { in: attachmentIds } }, data: { messageId: message.id } });
+      }
+      return message;
+    });
 
-    await prisma.chatMessage.create({ data: { conversationId, role: "USER", content: storedUserContent } });
     if (!conversation.title) {
       await prisma.conversation.update({
         where: { id: conversationId },
-        data: { title: storedUserContent.slice(0, 60) },
+        data: { title: (content.trim() || attachments[0]?.name || "New chat").slice(0, 60) },
       });
     }
 
-    const history = [
-      ...conversation.messages.map((m) => ({
-        role: m.role === "USER" ? ("user" as const) : ("assistant" as const),
-        content: m.content,
-      })),
-      { role: "user" as const, content: modelFacingContent },
-    ];
-
-    const provider = getAITextProvider();
-    let fullResponse = "";
-
-    const stream = new ReadableStream({
-      async start(controller) {
-        try {
-          for await (const chunk of provider.chatStream(history)) {
-            fullResponse += chunk;
-            controller.enqueue(encoder.encode(chunk));
-          }
-        } catch (error) {
-          console.error("chatStream error:", error);
-        } finally {
-          if (fullResponse.trim()) {
-            await prisma.chatMessage.create({
-              data: { conversationId, role: "ASSISTANT", content: fullResponse },
-            });
-            await prisma.conversation.update({
-              where: { id: conversationId },
-              data: { updatedAt: new Date() },
-            });
-          }
-          controller.close();
-        }
-      },
+    const stream = streamReply({
+      conversationId,
+      userId,
+      userMessageId: userMessage.id,
+      mode,
+      voice,
+      requestSignal: request.signal,
     });
-
-    return new Response(stream, {
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
-    });
+    return new Response(stream, { headers: NDJSON_HEADERS });
   } catch (error) {
     return handleRouteError(error);
   }

@@ -1,6 +1,7 @@
 import type {
   AITextProvider,
   ChatMessageInput,
+  ChatStreamOptions,
   TextGenerationOptions,
   TextGenerationResult,
 } from "./types";
@@ -66,16 +67,18 @@ export class OllamaProvider implements AITextProvider {
     return data.embedding;
   }
 
-  async *chatStream(messages: ChatMessageInput[]): AsyncIterable<string> {
+  async *chatStream(messages: ChatMessageInput[], opts?: ChatStreamOptions): AsyncIterable<string> {
     const res = await fetch(`${this.baseUrl}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: this.defaultModel,
+        model: opts?.model ?? this.defaultModel,
         messages,
         stream: true,
         keep_alive: KEEP_ALIVE,
+        ...(opts?.options ? { options: opts.options } : {}),
       }),
+      signal: opts?.signal,
     });
 
     if (!res.ok || !res.body) {

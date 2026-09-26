@@ -177,6 +177,10 @@
   --info-foreground: oklch(0.145 0 0);
 }
 
+html {
+  color-scheme: dark;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

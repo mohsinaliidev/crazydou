@@ -33,6 +33,8 @@ model User {
   reports             Report[]
   aiGenerationRequests AIGenerationRequest[]
   conversations       Conversation[]
+  chatAttachments     ChatAttachment[]
+  customInstructions  String?   @db.Text
 }
 
 enum UserRole {
@@ -631,12 +633,14 @@ model Conversation {
   id        String   @id @default(cuid())
   userId    String
   title     String?
+  pinned    Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages ChatMessage[]
 
+  @@index([userId, pinned])
   @@index([userId])
 }
 
@@ -652,7 +656,36 @@ model ChatMessage {
   content        String   @db.Text
   createdAt      DateTime @default(now())
 
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversation Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  attachments  ChatAttachment[]
 
   @@index([conversationId])
+}
+
+enum AttachmentKind {
+  IMAGE
+  DOCUMENT
+}
+
+/// A file a user uploaded in chat. Created "pending" (messageId null) when
+/// uploaded, then linked to the message it was sent with — same lifecycle
+/// as ChatGPT's uploads. The bytes live in the private bucket; extractedText
+/// is what the model actually reads for documents.
+model ChatAttachment {
+  id            String         @id @default(cuid())
+  userId        String
+  messageId     String?
+  kind          AttachmentKind
+  name          String
+  mimeType      String
+  size          Int
+  storageKey    String
+  extractedText String?        @db.Text
+  createdAt     DateTime       @default(now())
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message ChatMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([messageId])
 }

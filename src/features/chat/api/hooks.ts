@@ -3,28 +3,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { chatApi } from "./client";
 
-const keys = {
+export const chatKeys = {
   conversations: ["chat", "conversations"] as const,
-  conversation: (id: string) => ["chat", "conversations", id] as const,
 };
 
 export function useConversations() {
-  return useQuery({ queryKey: keys.conversations, queryFn: chatApi.listConversations });
+  return useQuery({ queryKey: chatKeys.conversations, queryFn: () => chatApi.listConversations() });
 }
 
-export function useConversation(id: string | null) {
-  return useQuery({
-    queryKey: keys.conversation(id ?? ""),
-    queryFn: () => chatApi.getConversation(id!),
-    enabled: Boolean(id),
-  });
-}
-
-export function useCreateConversation() {
+export function useUpdateConversation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: chatApi.createConversation,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.conversations }),
+    mutationFn: ({ id, ...patch }: { id: string; title?: string; pinned?: boolean }) => chatApi.updateConversation(id, patch),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chatKeys.conversations }),
   });
 }
 
@@ -32,6 +23,6 @@ export function useDeleteConversation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => chatApi.deleteConversation(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.conversations }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chatKeys.conversations }),
   });
 }

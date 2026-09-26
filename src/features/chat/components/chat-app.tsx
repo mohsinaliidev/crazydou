@@ -1,496 +1,639 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { signOut } from "next-auth/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, Code2, FileSearch, Megaphone, PanelLeft, SquarePen, UploadCloud } from "lucide-react";
 import {
-  FileText,
-  ImageIcon,
-  Loader2,
-  Mic,
-  Paperclip,
-  Plus,
-  Sparkles,
-  Square,
-  Trash2,
-  Volume2,
-  X,
-} from "lucide-react";
-import { chatApi } from "@/features/chat/api/client";
-import { useConversations, useDeleteConversation } from "@/features/chat/api/hooks";
-import { MarkdownMessage } from "@/features/chat/components/markdown-message";
-import type { MessageAttachment } from "@/features/chat/api/client";
+  chatApi,
+  type Attachment,
+  type ChatMessage,
+  type ChatMode,
+  type StreamHandlers,
+} from "@/features/chat/api/client";
+import { chatKeys, useConversations, useDeleteConversation, useUpdateConversation } from "@/features/chat/api/hooks";
+import { SentenceSplitter } from "@/features/chat/voice/sentence-splitter";
+import { SpeechPlayer } from "@/features/chat/voice/speech-player";
+import { useVoiceConversation, type VoiceTurnRunner } from "@/features/chat/voice/use-voice-conversation";
+import { Composer, type PendingUpload } from "./composer";
+import { LibraryDialog } from "./library-dialog";
+import { MessageItem, type UiMessage } from "./message-item";
+import { PersonalizationDialog } from "./personalization-dialog";
+import { Sidebar } from "./sidebar";
+import { VoiceOverlay } from "./voice-overlay";
 
-interface LocalMessage {
-  id: string;
-  role: "USER" | "ASSISTANT";
-  content: string;
-}
+const MAX_FILE_BYTES = 15 * 1024 * 1024;
+const MAX_FILES = 6;
+const MODE_STORAGE_KEY = "crazydou.chat.mode";
 
-interface PendingAttachment {
-  kind: "image" | "file";
-  name: string;
-  previewUrl?: string;
-  base64?: string;
-  mimeType?: string;
-  text?: string;
-}
+const SUGGESTIONS = [
+  { icon: Megaphone, text: "Write three launch captions for a new self-hosted SEO tool" },
+  { icon: FileSearch, text: "Explain how Core Web Vitals affect search rankings, with examples" },
+  { icon: Code2, text: "Write a Python script that checks a list of URLs for broken links" },
+];
 
-const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
-const TEXT_FILE_TYPES = [".txt", ".md", ".csv", ".json", ".log"];
+const toUi = (m: ChatMessage): UiMessage => ({ id: m.id, role: m.role, content: m.content, attachments: m.attachments });
+const conversationIdFromPath = () => window.location.pathname.match(/^\/chat\/([^/]+)/)?.[1] ?? null;
+const localId = () => `local-${Math.random().toString(36).slice(2)}`;
 
 export function ChatApp({
   userName,
+  userEmail,
   initialConversationId,
 }: {
   userName: string;
+  userEmail: string;
   initialConversationId: string | null;
 }) {
-  const router = useRouter();
+  const queryClient = useQueryClient();
   const { data: conversations = [] } = useConversations();
+  const updateConversation = useUpdateConversation();
   const deleteConversation = useDeleteConversation();
 
   const [activeId, setActiveId] = useState<string | null>(initialConversationId);
-  const [messages, setMessages] = useState<LocalMessage[]>([]);
-  const [input, setInput] = useState("");
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [pendingKind, setPendingKind] = useState<"text" | "image" | null>(null);
+  const [messages, setMessages] = useState<UiMessage[]>([]);
   const [loadingConversation, setLoadingConversation] = useState(Boolean(initialConversationId));
-  const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
-  const [isRecording, setIsRecording] = useState(false);
-  const [isTranscribing, setIsTranscribing] = useState(false);
-  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [input, setInput] = useState("");
+  const [uploads, setUploads] = useState<PendingUpload[]>([]);
+  const [mode, setMode] = useState<ChatMode>("balanced");
+  const [streaming, setStreaming] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [personalizationOpen, setPersonalizationOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [showJump, setShowJump] = useState(false);
+  const [listen, setListen] = useState<{ id: string | null; state: "idle" | "loading" | "playing" }>({ id: null, state: "idle" });
+  const [focusKey, setFocusKey] = useState("new");
 
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const skipNextFetchRef = useRef<string | null>(null);
+  const activeIdRef = useRef(activeId);
   const abortRef = useRef<AbortController | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
-  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickRef = useRef(true);
+  const dragDepth = useRef(0);
+  const listenPlayerRef = useRef<SpeechPlayer | null>(null);
+  const modeRef = useRef(mode);
 
   useEffect(() => {
-    if (!initialConversationId) return;
-    if (skipNextFetchRef.current === initialConversationId) {
-      skipNextFetchRef.current = null;
-      return; // we already have the right local state — see sendMessage()
-    }
-    let cancelled = false;
-    chatApi.getConversation(initialConversationId).then((conversation) => {
-      if (cancelled) return;
-      setMessages(conversation.messages);
-      setLoadingConversation(false);
-    });
-    return () => {
-      cancelled = true;
+    activeIdRef.current = activeId;
+  }, [activeId]);
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  // Restore the speed preference and the right sidebar state for the viewport, after hydration.
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    const saved = window.localStorage.getItem(MODE_STORAGE_KEY);
+    if (saved === "fast" || saved === "balanced" || saved === "thorough") setMode(saved);
+    if (window.innerWidth < 1024) setSidebarOpen(false);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  const changeMode = (next: ChatMode) => {
+    setMode(next);
+    window.localStorage.setItem(MODE_STORAGE_KEY, next);
+  };
+
+  const fetchConversation = useCallback((id: string) => {
+    chatApi
+      .getConversation(id)
+      .then((conversation) => {
+        if (activeIdRef.current !== id) return;
+        setMessages(conversation.messages.map(toUi));
+        setLoadingConversation(false);
+        stickRef.current = true;
+      })
+      .catch(() => {
+        if (activeIdRef.current !== id) return;
+        window.history.replaceState(null, "", "/chat");
+        setActiveId(null);
+        setLoadingConversation(false);
+      });
+  }, []);
+
+  const loadConversation = useCallback(
+    (id: string) => {
+      setLoadingConversation(true);
+      setMessages([]);
+      fetchConversation(id);
+    },
+    [fetchConversation]
+  );
+
+  useEffect(() => {
+    if (initialConversationId) fetchConversation(initialConversationId);
+    // Only the initial deep link; afterwards navigation is client-side state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Back/forward buttons move between chats without a page reload.
+  useEffect(() => {
+    const onPop = () => {
+      const id = conversationIdFromPath();
+      abortRef.current?.abort();
+      setActiveId(id);
+      activeIdRef.current = id;
+      if (id) loadConversation(id);
+      else {
+        setMessages([]);
+        setLoadingConversation(false);
+      }
     };
-  }, [initialConversationId]);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [loadConversation]);
 
+  const openConversation = useCallback(
+    (id: string) => {
+      if (id === activeIdRef.current) return;
+      abortRef.current?.abort();
+      setActiveId(id);
+      activeIdRef.current = id;
+      window.history.pushState(null, "", `/chat/${id}`);
+      setInput("");
+      setFocusKey(id);
+      loadConversation(id);
+      if (window.innerWidth < 1024) setSidebarOpen(false);
+    },
+    [loadConversation]
+  );
+
+  const newChat = useCallback(() => {
+    abortRef.current?.abort();
+    setActiveId(null);
+    activeIdRef.current = null;
+    setMessages([]);
+    setLoadingConversation(false);
+    setInput("");
+    setUploads([]);
+    setFocusKey(`new-${Date.now()}`);
+    if (window.location.pathname !== "/chat") window.history.pushState(null, "", "/chat");
+    if (window.innerWidth < 1024) setSidebarOpen(false);
+  }, []);
+
+  // ---- scrolling ---------------------------------------------------------
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    const el = scrollRef.current;
+    if (el && stickRef.current) el.scrollTo({ top: el.scrollHeight });
   }, [messages]);
 
-  useEffect(() => {
-    const el = textareaRef.current;
+  const onScroll = () => {
+    const el = scrollRef.current;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
-  }, [input]);
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    stickRef.current = atBottom;
+    setShowJump(!atBottom);
+  };
 
-  function openConversation(id: string) {
-    if (id === activeId) return;
-    setActiveId(id);
-    setMessages([]);
-    setLoadingConversation(true);
-    router.push(`/chat/${id}`);
-  }
+  // ---- streaming ---------------------------------------------------------
+  const ensureConversation = useCallback(async (): Promise<string> => {
+    if (activeIdRef.current) return activeIdRef.current;
+    const created = await chatApi.createConversation();
+    setActiveId(created.id);
+    activeIdRef.current = created.id;
+    window.history.pushState(null, "", `/chat/${created.id}`);
+    queryClient.invalidateQueries({ queryKey: chatKeys.conversations });
+    return created.id;
+  }, [queryClient]);
 
-  function startNewChat() {
-    router.push("/chat");
-    setActiveId(null);
-    setMessages([]);
-  }
+  /** Runs one reply stream into the last (assistant) message; shared by send, regenerate, edit and voice. */
+  const runStream = useCallback(
+    async (
+      start: (handlers: StreamHandlers, signal: AbortSignal) => Promise<void>,
+      extra?: { signal?: AbortSignal; onDelta?: (text: string) => void; userTempId?: string; assistantTempId: string }
+    ) => {
+      const controller = new AbortController();
+      abortRef.current = controller;
+      extra?.signal?.addEventListener("abort", () => controller.abort(), { once: true });
+      setStreaming(true);
+      stickRef.current = true;
 
-  async function handleDelete(id: string, e: React.MouseEvent) {
-    e.stopPropagation();
-    await deleteConversation.mutateAsync(id);
-    if (id === activeId) startNewChat();
-  }
+      let received = false;
+      const assistantTempId = extra?.assistantTempId ?? "";
+      let assistantId = assistantTempId;
 
-  function clearAttachment() {
-    if (attachment?.previewUrl) URL.revokeObjectURL(attachment.previewUrl);
-    setAttachment(null);
-  }
+      const patch = (id: string, fn: (m: UiMessage) => UiMessage) =>
+        setMessages((prev) => prev.map((m) => (m.id === id ? fn(m) : m)));
 
-  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      alert("That file is too large — keep attachments under 8MB.");
-      return;
-    }
+      const fail = () => patch(assistantId, (m) => (m.content ? m : { ...m, failed: true }));
 
-    if (file.type.startsWith("image/")) {
-      const dataUrl = await readAsDataUrl(file);
-      const match = /^data:([^;]+);base64,(.+)$/.exec(dataUrl);
-      if (!match) return;
-      setAttachment({
-        kind: "image",
-        name: file.name,
-        previewUrl: URL.createObjectURL(file),
-        mimeType: match[1],
-        base64: match[2],
-      });
-    } else if (TEXT_FILE_TYPES.some((ext) => file.name.toLowerCase().endsWith(ext))) {
-      const text = await file.text();
-      setAttachment({ kind: "file", name: file.name, text });
-    } else {
-      alert("Only images and plain-text files (.txt, .md, .csv, .json, .log) are supported right now.");
-    }
-  }
-
-  async function startRecording() {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      audioChunksRef.current = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunksRef.current.push(e.data);
-      };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType });
-        setIsTranscribing(true);
-        try {
-          const text = await chatApi.transcribe(blob);
-          if (text.trim()) {
-            setInput((prev) => (prev ? `${prev} ${text.trim()}` : text.trim()));
-          }
-        } catch {
-          alert("Couldn't transcribe that recording — try again.");
-        } finally {
-          setIsTranscribing(false);
+      try {
+        await start(
+          {
+            onMeta: (userMessageId) => {
+              if (userMessageId && extra?.userTempId) {
+                const temp = extra.userTempId;
+                setMessages((prev) => prev.map((m) => (m.id === temp ? { ...m, id: userMessageId } : m)));
+              }
+            },
+            onDelta: (text) => {
+              received = true;
+              patch(assistantId, (m) => ({ ...m, content: m.content + text, failed: false }));
+              extra?.onDelta?.(text);
+            },
+            onDone: (id) => {
+              if (id) {
+                patch(assistantId, (m) => ({ ...m, id }));
+                assistantId = id;
+              } else if (!received) fail();
+            },
+            onTitle: () => queryClient.invalidateQueries({ queryKey: chatKeys.conversations }),
+            onError: () => fail(),
+          },
+          controller.signal
+        );
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error(error);
+          fail();
         }
-      };
-      recorder.start();
-      mediaRecorderRef.current = recorder;
-      setIsRecording(true);
-    } catch {
-      alert("Microphone access is needed for voice input.");
-    }
-  }
+      } finally {
+        setStreaming(false);
+        if (abortRef.current === controller) abortRef.current = null;
+        queryClient.invalidateQueries({ queryKey: chatKeys.conversations });
+      }
+    },
+    [queryClient]
+  );
 
-  function stopRecording() {
-    mediaRecorderRef.current?.stop();
-    setIsRecording(false);
-  }
+  const submit = useCallback(
+    async (params: {
+      content: string;
+      attachments: Attachment[];
+      voice?: boolean;
+      signal?: AbortSignal;
+      onDelta?: (text: string) => void;
+    }) => {
+      const conversationId = await ensureConversation();
+      const userTempId = localId();
+      const assistantTempId = localId();
+      setMessages((prev) => [
+        ...prev,
+        { id: userTempId, role: "USER", content: params.content, attachments: params.attachments },
+        { id: assistantTempId, role: "ASSISTANT", content: "", attachments: [] },
+      ]);
 
-  async function handleSpeak(message: LocalMessage) {
-    if (speakingId === message.id) {
-      audioElRef.current?.pause();
-      setSpeakingId(null);
+      await runStream(
+        (handlers, signal) =>
+          chatApi.sendMessage(
+            conversationId,
+            {
+              content: params.content,
+              attachmentIds: params.attachments.map((a) => a.id),
+              mode: modeRef.current,
+              voice: params.voice,
+            },
+            handlers,
+            signal
+          ),
+        { signal: params.signal, onDelta: params.onDelta, userTempId, assistantTempId }
+      );
+    },
+    [ensureConversation, runStream]
+  );
+
+  const handleSend = useCallback(async () => {
+    const content = input.trim();
+    const attachments = uploads.filter((u) => u.status === "ready" && u.attachment).map((u) => u.attachment!);
+    if ((!content && attachments.length === 0) || streaming) return;
+    setInput("");
+    setUploads([]);
+    await submit({ content, attachments });
+  }, [input, uploads, streaming, submit]);
+
+  const handleStop = () => abortRef.current?.abort();
+
+  const regenerate = useCallback(async () => {
+    const conversationId = activeIdRef.current;
+    if (!conversationId || streaming) return;
+    const assistantTempId = localId();
+    setMessages((prev) => {
+      const trimmed = prev[prev.length - 1]?.role === "ASSISTANT" ? prev.slice(0, -1) : prev;
+      return [...trimmed, { id: assistantTempId, role: "ASSISTANT", content: "", attachments: [] }];
+    });
+    await runStream((handlers, signal) => chatApi.regenerate(conversationId, { mode: modeRef.current }, handlers, signal), {
+      assistantTempId,
+    });
+  }, [streaming, runStream]);
+
+  const editAndResend = useCallback(
+    async (messageId: string, text: string) => {
+      const conversationId = activeIdRef.current;
+      if (!conversationId || streaming) return;
+      await chatApi.editMessage(conversationId, messageId, text);
+      const assistantTempId = localId();
+      setMessages((prev) => {
+        const index = prev.findIndex((m) => m.id === messageId);
+        if (index === -1) return prev;
+        return [
+          ...prev.slice(0, index),
+          { ...prev[index], content: text },
+          { id: assistantTempId, role: "ASSISTANT", content: "", attachments: [] },
+        ];
+      });
+      await runStream((handlers, signal) => chatApi.regenerate(conversationId, { mode: modeRef.current }, handlers, signal), {
+        assistantTempId,
+      });
+    },
+    [streaming, runStream]
+  );
+
+  // ---- uploads -----------------------------------------------------------
+  const addFiles = useCallback(
+    (files: File[]) => {
+      if (files.length === 0) return;
+      const room = MAX_FILES - uploads.length;
+      files.slice(0, Math.max(0, room)).forEach((file) => {
+        const id = localId();
+        const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+        if (file.size > MAX_FILE_BYTES) {
+          setUploads((prev) => [...prev, { localId: id, file, status: "error", error: "Larger than 15MB", previewUrl }]);
+          return;
+        }
+        setUploads((prev) => [...prev, { localId: id, file, status: "uploading", previewUrl }]);
+        chatApi
+          .uploadAttachment(file)
+          .then((attachment) =>
+            setUploads((prev) => prev.map((u) => (u.localId === id ? { ...u, status: "ready", attachment } : u)))
+          )
+          .catch((error: Error) =>
+            setUploads((prev) => prev.map((u) => (u.localId === id ? { ...u, status: "error", error: error.message } : u)))
+          );
+      });
+      setFocusKey(`files-${Date.now()}`);
+    },
+    [uploads.length]
+  );
+
+  const removeUpload = useCallback((id: string) => {
+    setUploads((prev) => {
+      const target = prev.find((u) => u.localId === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      if (target?.attachment) void chatApi.deleteAttachment(target.attachment.id).catch(() => undefined);
+      return prev.filter((u) => u.localId !== id);
+    });
+  }, []);
+
+  // Drag files anywhere onto the window.
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    const enter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      dragDepth.current++;
+      setDragging(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (dragDepth.current === 0) setDragging(false);
+    };
+    const over = (e: DragEvent) => hasFiles(e) && e.preventDefault();
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth.current = 0;
+      setDragging(false);
+      addFiles(Array.from(e.dataTransfer?.files ?? []));
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop);
+    };
+  }, [addFiles]);
+
+  // ---- listen (read a reply aloud) ---------------------------------------
+  const toggleListen = useCallback(async (message: UiMessage) => {
+    const player = (listenPlayerRef.current ??= new SpeechPlayer());
+    if (listen.id === message.id) {
+      player.stop();
+      setListen({ id: null, state: "idle" });
       return;
     }
-    audioElRef.current?.pause();
-    setSpeakingId(message.id);
-    try {
-      const url = await chatApi.speak(message.content);
-      if (!url) {
-        setSpeakingId(null);
-        return;
+    await player.unlock();
+    player.stop();
+    setListen({ id: message.id, state: "loading" });
+    player.onPlaybackChange = (active) => {
+      if (active) setListen((l) => (l.id === message.id ? { id: message.id, state: "playing" } : l));
+    };
+    const splitter = new SentenceSplitter((sentence) => player.enqueue(sentence));
+    splitter.push(message.content);
+    splitter.flush();
+    await player.whenIdle();
+    setListen((l) => (l.id === message.id ? { id: null, state: "idle" } : l));
+  }, [listen.id]);
+
+  useEffect(() => () => listenPlayerRef.current?.close(), []);
+
+  // ---- voice mode --------------------------------------------------------
+  const runVoiceTurn: VoiceTurnRunner = useCallback(
+    (text, { signal, onDelta }) => submit({ content: text, attachments: [], voice: true, signal, onDelta }),
+    [submit]
+  );
+  const voice = useVoiceConversation(runVoiceTurn);
+  const voiceActive = voice.state !== "off";
+
+  // ---- shortcuts ---------------------------------------------------------
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const meta = e.metaKey || e.ctrlKey;
+      if (meta && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSidebarOpen(true);
+        setSearchOpen((v) => !v);
+      } else if (meta && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        newChat();
       }
-      const audio = new Audio(url);
-      audioElRef.current = audio;
-      audio.onended = () => setSpeakingId(null);
-      audio.onerror = () => setSpeakingId(null);
-      await audio.play();
-    } catch {
-      setSpeakingId(null);
-    }
-  }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [newChat]);
 
-  function handleStop() {
-    abortRef.current?.abort();
-  }
+  const lastUserIndex = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "USER") return i;
+    return -1;
+  }, [messages]);
 
-  async function sendMessage() {
-    const content = input.trim();
-    if ((!content && !attachment) || isStreaming) return;
-    setInput("");
+  const isEmpty = messages.length === 0 && !loadingConversation;
 
-    const currentAttachment = attachment;
-    clearAttachment();
-
-    let conversationId = activeId;
-    if (!conversationId) {
-      const conversation = await chatApi.createConversation();
-      conversationId = conversation.id;
-      setActiveId(conversationId);
-      // The URL change below re-renders the page with a new
-      // initialConversationId, which would otherwise trigger the
-      // load-on-mount effect to re-fetch mid-stream and clobber the
-      // in-progress reply with a stale snapshot from before it existed.
-      skipNextFetchRef.current = conversationId;
-      router.push(`/chat/${conversationId}`);
-    }
-
-    const displayContent = currentAttachment
-      ? currentAttachment.kind === "image"
-        ? `![attachment](${currentAttachment.previewUrl})${content ? `\n\n${content}` : ""}`
-        : `📎 **${currentAttachment.name}**${content ? `\n\n${content}` : ""}`
-      : content;
-
-    const userMessage: LocalMessage = { id: `local-${Date.now()}`, role: "USER", content: displayContent };
-    const assistantMessage: LocalMessage = { id: `local-${Date.now()}-a`, role: "ASSISTANT", content: "" };
-    setMessages((prev) => [...prev, userMessage, assistantMessage]);
-    setIsStreaming(true);
-    setPendingKind(currentAttachment?.kind === "image" ? "image" : "text");
-
-    const attachmentPayload: MessageAttachment | undefined = currentAttachment
-      ? currentAttachment.kind === "image"
-        ? { image: { base64: currentAttachment.base64!, mimeType: currentAttachment.mimeType! } }
-        : { file: { name: currentAttachment.name, text: currentAttachment.text! } }
-      : undefined;
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    try {
-      await chatApi.sendMessage(
-        conversationId,
-        content,
-        (chunk) => {
-          setMessages((prev) => {
-            const next = [...prev];
-            const last = next[next.length - 1];
-            next[next.length - 1] = { ...last, content: last.content + chunk };
-            return next;
-          });
-        },
-        { attachment: attachmentPayload, signal: controller.signal }
-      );
-    } catch (error) {
-      if ((error as { name?: string }).name !== "AbortError") {
-        console.error(error);
-      }
-    } finally {
-      setIsStreaming(false);
-      setPendingKind(null);
-      abortRef.current = null;
-      if (currentAttachment?.previewUrl) URL.revokeObjectURL(currentAttachment.previewUrl);
-    }
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
-    }
-  }
+  const composer = (
+    <Composer
+      value={input}
+      onChange={setInput}
+      onSend={handleSend}
+      onStop={handleStop}
+      isStreaming={streaming}
+      uploads={uploads}
+      onFiles={addFiles}
+      onRemoveUpload={removeUpload}
+      mode={mode}
+      onModeChange={changeMode}
+      onStartVoice={() => void voice.start()}
+      autoFocusKey={focusKey}
+    />
+  );
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
-      <aside className="flex w-64 shrink-0 flex-col gap-2 border-r border-border bg-surface-raised p-3">
-        <div className="flex items-center gap-2 px-1 pb-2">
-          <Sparkles className="size-4 text-accent-purple" />
-          <span className="text-sm font-semibold">Crazy Dou Chat</span>
-        </div>
+    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground" data-testid="chat-app">
+      <Sidebar
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        conversations={conversations}
+        activeId={activeId}
+        userName={userName}
+        userEmail={userEmail}
+        searchOpen={searchOpen}
+        onSearchOpenChange={setSearchOpen}
+        onNewChat={newChat}
+        onOpenConversation={openConversation}
+        onTogglePin={(c) => updateConversation.mutate({ id: c.id, pinned: !c.pinned })}
+        onRename={(id, title) => updateConversation.mutate({ id, title })}
+        onDelete={(id) => {
+          deleteConversation.mutate(id);
+          if (id === activeIdRef.current) newChat();
+        }}
+        onOpenLibrary={() => setLibraryOpen(true)}
+        onOpenPersonalization={() => setPersonalizationOpen(true)}
+      />
 
-        <button
-          onClick={startNewChat}
-          className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm transition-colors hover:bg-surface-hover"
-        >
-          <Plus className="size-4" /> New chat
-        </button>
-
-        <div className="mt-2 flex-1 space-y-0.5 overflow-y-auto">
-          {conversations.map((c) => (
-            <div
-              key={c.id}
-              onClick={() => openConversation(c.id)}
-              className={`group flex cursor-pointer items-center justify-between rounded-md px-3 py-2 text-sm transition-colors hover:bg-surface-hover ${
-                c.id === activeId ? "bg-accent-purple/10 text-foreground" : "text-foreground/80"
-              }`}
-            >
-              <span className="truncate">{c.title ?? "New conversation"}</span>
+      <main className="relative flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-1 px-3">
+          {!sidebarOpen && (
+            <>
               <button
-                onClick={(e) => handleDelete(c.id, e)}
-                className="shrink-0 opacity-0 group-hover:opacity-100"
-                aria-label="Delete conversation"
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open sidebar"
+                data-testid="sidebar-open"
+                className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-hover hover:text-foreground"
               >
-                <Trash2 className="size-3.5 text-muted-foreground hover:text-danger" />
+                <PanelLeft className="size-5" />
               </button>
-            </div>
-          ))}
-        </div>
+              <button
+                type="button"
+                onClick={newChat}
+                aria-label="New chat"
+                className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+              >
+                <SquarePen className="size-5" />
+              </button>
+            </>
+          )}
+        </header>
 
-        <div className="flex items-center justify-between border-t border-border pt-3 text-sm">
-          <span className="truncate text-muted-foreground">{userName}</span>
-          <button
-            onClick={() => signOut({ callbackUrl: "/login" })}
-            className="shrink-0 text-muted-foreground underline underline-offset-2 hover:text-foreground"
-          >
-            Sign out
-          </button>
-        </div>
-      </aside>
-
-      <main className="flex flex-1 flex-col">
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6">
-          <div className="mx-auto flex max-w-3xl flex-col gap-6">
-            {loadingConversation ? (
-              <div className="flex justify-center py-20">
-                <Loader2 className="size-5 animate-spin text-muted-foreground" />
-              </div>
-            ) : messages.length === 0 ? (
-              <p className="mt-20 text-center text-muted-foreground">
-                Ask anything — powered by your self-hosted Ollama model. Attach an image or a text
-                file, or use the mic, for more accurate answers.
-              </p>
-            ) : (
-              messages.map((m, i) => {
-                const isLastAssistant = m.role === "ASSISTANT" && i === messages.length - 1;
-                return (
-                  <div key={m.id} className={`flex ${m.role === "USER" ? "justify-end" : "justify-start"}`}>
-                    <div className="group/message flex max-w-[85%] flex-col gap-1">
-                      <div
-                        className={`rounded-2xl px-4 py-2.5 ${
-                          m.role === "USER"
-                            ? "bg-accent-purple text-white"
-                            : "bg-surface-hover text-foreground"
-                        }`}
-                      >
-                        {m.role === "USER" ? (
-                          <MarkdownMessage content={m.content} invert />
-                        ) : m.content ? (
-                          <MarkdownMessage content={m.content} />
-                        ) : (
-                          <TypingIndicator kind={isLastAssistant ? pendingKind : null} />
-                        )}
-                      </div>
-                      {m.role === "ASSISTANT" && m.content && (
-                        <button
-                          onClick={() => handleSpeak(m)}
-                          className="flex w-fit items-center gap-1 self-start px-1 text-xs text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/message:opacity-100"
-                          aria-label="Read aloud"
-                        >
-                          {speakingId === m.id ? (
-                            <Loader2 className="size-3 animate-spin" />
-                          ) : (
-                            <Volume2 className="size-3" />
-                          )}
-                          {speakingId === m.id ? "Playing…" : "Listen"}
-                        </button>
-                      )}
+        {isEmpty ? (
+          <div className="flex flex-1 flex-col items-center justify-center px-4 pb-24" data-testid="empty-state">
+            <h1 className="mb-8 text-center text-3xl font-medium tracking-tight">Ready when you are.</h1>
+            <div className="w-full max-w-3xl">{composer}</div>
+            <ul className="mt-6 w-full max-w-3xl space-y-1">
+              {SUGGESTIONS.map((s) => (
+                <li key={s.text}>
+                  <button
+                    type="button"
+                    data-testid="suggestion"
+                    onClick={() => setInput(s.text)}
+                    className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-[15px] text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+                  >
+                    <s.icon className="size-[18px] shrink-0" /> {s.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <>
+            <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-4" data-testid="message-scroll">
+              <div className="mx-auto flex max-w-3xl flex-col gap-7 py-6">
+                {loadingConversation ? (
+                  <div className="space-y-6" aria-label="Loading conversation">
+                    <div className="ml-auto h-10 w-2/5 animate-pulse rounded-3xl bg-surface-hover" />
+                    <div className="space-y-2">
+                      <div className="h-4 w-full animate-pulse rounded bg-surface-hover" />
+                      <div className="h-4 w-5/6 animate-pulse rounded bg-surface-hover" />
                     </div>
                   </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        <div className="border-t border-border p-4">
-          <div className="mx-auto max-w-3xl">
-            {attachment && (
-              <div className="mb-2 flex w-fit items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs">
-                {attachment.kind === "image" ? (
-                  <ImageIcon className="size-3.5 text-accent-purple" />
                 ) : (
-                  <FileText className="size-3.5 text-accent-purple" />
+                  messages.map((m, i) => (
+                    <MessageItem
+                      key={m.id}
+                      message={m}
+                      isLast={i === messages.length - 1}
+                      isLastUser={i === lastUserIndex}
+                      isStreaming={streaming}
+                      speakingState={listen.id === m.id ? listen.state : "idle"}
+                      onSpeak={() => void toggleListen(m)}
+                      onRegenerate={() => void regenerate()}
+                      onEditSubmit={(text) => void editAndResend(m.id, text)}
+                    />
+                  ))
                 )}
-                <span className="max-w-40 truncate">{attachment.name}</span>
-                <button onClick={clearAttachment} aria-label="Remove attachment">
-                  <X className="size-3.5 text-muted-foreground hover:text-foreground" />
-                </button>
               </div>
-            )}
-            <div className="flex items-end gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,.txt,.md,.csv,.json,.log"
-                className="hidden"
-                onChange={handleFileSelect}
-              />
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isStreaming}
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-40"
-                aria-label="Attach a file or image"
-              >
-                <Paperclip className="size-4" />
-              </button>
-              <textarea
-                ref={textareaRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Message Crazy Dou…"
-                rows={1}
-                className="flex-1 resize-none rounded-xl border border-border bg-transparent px-4 py-3 outline-none transition-colors focus:border-accent-purple/60"
-              />
-              <button
-                onClick={isRecording ? stopRecording : startRecording}
-                disabled={isTranscribing}
-                className={`flex size-10 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-40 ${
-                  isRecording
-                    ? "border-danger bg-danger/10 text-danger"
-                    : "border-border text-muted-foreground hover:bg-surface-hover hover:text-foreground"
-                }`}
-                aria-label={isRecording ? "Stop recording" : "Record a voice message"}
-              >
-                {isTranscribing ? <Loader2 className="size-4 animate-spin" /> : <Mic className="size-4" />}
-              </button>
-              {isStreaming ? (
-                <button
-                  onClick={handleStop}
-                  className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-foreground text-background"
-                  aria-label="Stop generating"
-                >
-                  <Square className="size-3.5 fill-current" />
-                </button>
-              ) : (
-                <button
-                  onClick={sendMessage}
-                  disabled={!input.trim() && !attachment}
-                  className="rounded-xl bg-accent-purple px-4 py-3 font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-                >
-                  Send
-                </button>
-              )}
             </div>
-          </div>
-        </div>
+
+            {showJump && (
+              <button
+                type="button"
+                aria-label="Scroll to latest"
+                onClick={() => {
+                  stickRef.current = true;
+                  scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+                }}
+                className="absolute bottom-28 left-1/2 flex size-9 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-surface-raised shadow-lg hover:bg-surface-hover"
+              >
+                <ArrowDown className="size-4" />
+              </button>
+            )}
+
+            <div className="px-4 pb-4">
+              <div className="mx-auto max-w-3xl">{composer}</div>
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Crazy Dou runs on your own server and can make mistakes. Check important information.
+              </p>
+            </div>
+          </>
+        )}
       </main>
+
+      {dragging && (
+        <div
+          className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background/80 backdrop-blur-sm"
+          data-testid="drop-overlay"
+        >
+          <UploadCloud className="size-10 text-accent-blue" />
+          <p className="text-lg font-medium">Drop files to add them to the chat</p>
+          <p className="text-sm text-muted-foreground">Images, PDF, Word and text files</p>
+        </div>
+      )}
+
+      <LibraryDialog
+        open={libraryOpen}
+        onOpenChange={setLibraryOpen}
+        onOpenConversation={(id) => {
+          setLibraryOpen(false);
+          openConversation(id);
+        }}
+      />
+      <PersonalizationDialog open={personalizationOpen} onOpenChange={setPersonalizationOpen} />
+
+      {voiceActive && (
+        <VoiceOverlay
+          state={voice.state}
+          muted={voice.muted}
+          level={voice.level}
+          userText={voice.userText}
+          assistantText={voice.assistantText}
+          error={voice.error}
+          onToggleMute={voice.toggleMute}
+          onEnd={voice.stop}
+          onInterrupt={voice.interrupt}
+        />
+      )}
     </div>
   );
-}
-
-function TypingIndicator({ kind }: { kind: "text" | "image" | null }) {
-  if (kind === "image") {
-    return (
-      <span className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="size-3.5 animate-spin" /> Analyzing image…
-      </span>
-    );
-  }
-  return (
-    <span className="flex items-center gap-1 py-0.5">
-      <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.3s]" />
-      <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.15s]" />
-      <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground" />
-    </span>
-  );
-}
-
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
 }

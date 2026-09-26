@@ -74,3 +74,42 @@ export async function persistDataUri(dataUri: string, keyPrefix: string): Promis
   const publicEndpoint = process.env.S3_PUBLIC_URL ?? process.env.S3_ENDPOINT ?? "http://localhost:9000";
   return `${publicEndpoint.replace(/\/$/, "")}/${BUCKET}/${key}`;
 }
+
+// ---------------------------------------------------------------------------
+// Private bucket — user-uploaded chat files. Unlike the media bucket above
+// (public-read so social platforms can fetch generated posts), nothing here
+// is ever publicly readable: files are only served through authenticated
+// route handlers that check ownership.
+// ---------------------------------------------------------------------------
+
+const PRIVATE_BUCKET = process.env.S3_PRIVATE_BUCKET ?? "crazydou-private";
+let privateBucketReady: Promise<void> | undefined;
+
+async function ensurePrivateBucket(): Promise<void> {
+  if (!privateBucketReady) {
+    privateBucketReady = (async () => {
+      const c = getClient();
+      const exists = await c.bucketExists(PRIVATE_BUCKET).catch(() => false);
+      if (!exists) await c.makeBucket(PRIVATE_BUCKET);
+    })();
+  }
+  return privateBucketReady;
+}
+
+export async function putPrivateObject(key: string, buffer: Buffer, contentType: string): Promise<void> {
+  await ensurePrivateBucket();
+  await getClient().putObject(PRIVATE_BUCKET, key, buffer, buffer.length, { "Content-Type": contentType });
+}
+
+export async function getPrivateObjectBuffer(key: string): Promise<Buffer> {
+  await ensurePrivateBucket();
+  const stream = await getClient().getObject(PRIVATE_BUCKET, key);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks);
+}
+
+export async function removePrivateObject(key: string): Promise<void> {
+  await ensurePrivateBucket();
+  await getClient().removeObject(PRIVATE_BUCKET, key).catch(() => undefined);
+}
