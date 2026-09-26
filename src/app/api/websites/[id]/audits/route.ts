@@ -34,11 +34,17 @@ export async function POST(
     const { id: websiteId } = await params;
     await assertWebsiteOwnership(userId, websiteId);
 
+    // One audit at a time per site: a second click while one is running returns that run.
+    const running = await prisma.auditRun.findFirst({
+      where: { websiteId, status: { in: ["PENDING", "RUNNING"] }, startedAt: { gt: new Date(Date.now() - 20 * 60_000) } },
+    });
+    if (running) return NextResponse.json({ auditRun: running, alreadyRunning: true }, { status: 200 });
+
     const auditRun = await prisma.auditRun.create({
-      data: { websiteId, status: "PENDING" },
+      data: { websiteId, status: "PENDING", trigger: "MANUAL" },
     });
 
-    await getSeoCrawlQueue().add("crawl", { websiteId, auditRunId: auditRun.id });
+    await getSeoCrawlQueue().add("crawl", { websiteId, auditRunId: auditRun.id, trigger: "MANUAL" }, { removeOnComplete: 50, removeOnFail: 50 });
 
     return NextResponse.json({ auditRun }, { status: 201 });
   } catch (error) {

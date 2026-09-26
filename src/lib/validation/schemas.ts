@@ -40,8 +40,17 @@ export const campaignCreateSchema = z.object({
   endDate: z.coerce.date(),
 });
 
+/** The address is normalized and checked for being public in the route (it needs DNS). */
 export const websiteCreateSchema = z.object({
-  domainUrl: z.url(),
+  domainUrl: z.string().trim().min(3).max(300),
+  maxPages: z.number().int().min(5).max(200).optional(),
+});
+
+export const websiteUpdateSchema = z.object({
+  maxPages: z.number().int().min(5).max(200).optional(),
+  auditFrequency: z.enum(["OFF", "DAILY", "WEEKLY", "MONTHLY"]).optional(),
+  webhookUrl: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]).optional(),
+  primaryKeyword: z.string().trim().max(120).optional(),
 });
 
 export const keywordCreateSchema = z.object({

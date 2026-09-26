@@ -251,12 +251,31 @@ model CompetitorAnalysis {
 // SEO — site, audit & crawl
 // ---------------------------------------------------------------------------
 
+enum AuditFrequency {
+  OFF
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum AuditTrigger {
+  MANUAL
+  SCHEDULED
+  AUTOPILOT
+}
+
 model Website {
-  id        String   @id @default(cuid())
-  userId    String
-  domainUrl String
-  verified  Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id             String           @id @default(cuid())
+  userId         String
+  domainUrl      String
+  verified       Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  /// Pages the crawler will visit per audit (kept modest: crawling is polite, not exhaustive).
+  maxPages       Int              @default(50)
+  auditFrequency AuditFrequency   @default(OFF)
+  /// POSTed a JSON summary when an audit finishes (Slack/Discord-compatible incoming webhooks work).
+  webhookUrl     String?
+  primaryKeyword String?
 
   user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   auditRuns        AuditRun[]
@@ -264,6 +283,8 @@ model Website {
   keywordClusters  KeywordCluster[]
   pages            PageSEO[]
   links            LinkRecord[]
+  issueStates      IssueState[]
+  seoRuns          SeoRun[]
 
   @@unique([userId, domainUrl])
 }
@@ -282,6 +303,14 @@ model AuditRun {
   healthScore Int?
   startedAt   DateTime   @default(now())
   completedAt DateTime?
+  trigger     AuditTrigger @default(MANUAL)
+  /// Per-group scores (crawl, onpage, links, images, speed, technical), 0-100.
+  categoryScores Json?
+  /// What changed since the previous completed audit: {newIssues, fixedIssues, scoreDelta}.
+  summary     Json?
+  /// Site-wide facts: robots.txt, sitemap, TLS certificate, homepage headers.
+  siteSignals Json?
+  error       String?    @db.Text
 
   website          Website           @relation(fields: [websiteId], references: [id], onDelete: Cascade)
   pageCrawls       PageCrawl[]
@@ -310,6 +339,10 @@ model PageCrawl {
   lastModified    DateTime?
   crawlDepth      Int       @default(0)
   crawledAt       DateTime  @default(now())
+  responseMs      Int?
+  contentHash     String?
+  /// Everything else the crawler extracted from the page (headings, images, links, social tags, schema...).
+  signals         Json?
 
   auditRun AuditRun @relation(fields: [auditRunId], references: [id], onDelete: Cascade)
 
@@ -344,10 +377,65 @@ model AuditIssue {
   message       String        @db.Text
   fixSuggestion String?       @db.Text
   createdAt     DateTime      @default(now())
+  /// Stable rule identifier, e.g. "onpage.title-duplicate" — what issue tracking and grouping key on.
+  ruleId        String?
+  effort        String?
+  details       Json?
 
   auditRun AuditRun @relation(fields: [auditRunId], references: [id], onDelete: Cascade)
 
   @@index([auditRunId])
+  @@index([auditRunId, ruleId])
+}
+
+enum IssueStatus {
+  OPEN
+  FIXED
+  IGNORED
+}
+
+/// A user's decision about one finding, kept across audits: "I fixed this" is
+/// verified by the next audit (it reopens if the problem is still there), and
+/// "ignore" stays ignored. pageUrl is "" for site-wide findings.
+model IssueState {
+  id        String      @id @default(cuid())
+  websiteId String
+  ruleId    String
+  pageUrl   String      @default("")
+  status    IssueStatus @default(OPEN)
+  note      String?
+  updatedAt DateTime    @updatedAt
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, ruleId, pageUrl])
+  @@index([websiteId])
+}
+
+enum SeoRunStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+/// One Autopilot run: primary keyword in, complete action plan out.
+model SeoRun {
+  id             String       @id @default(cuid())
+  websiteId      String
+  primaryKeyword String
+  status         SeoRunStatus @default(PENDING)
+  /// [{key, label, status: pending|running|done|failed, detail?}]
+  steps          Json
+  plan           Json?
+  auditRunId     String?
+  error          String?      @db.Text
+  startedAt      DateTime     @default(now())
+  completedAt    DateTime?
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@index([websiteId, startedAt])
 }
 
 // ---------------------------------------------------------------------------

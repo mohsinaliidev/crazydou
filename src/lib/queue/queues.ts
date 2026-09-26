@@ -4,7 +4,6 @@ import { redisConnection } from "./connection";
 export const QUEUE_NAMES = {
   CONTENT_GENERATION: "content-generation",
   SEO_CRAWL: "seo-crawl",
-  SEO_AUDIT: "seo-audit",
   KEYWORD_RESEARCH: "keyword-research",
   PUBLISH_SCHEDULER: "publish-scheduler",
   ANALYTICS_COLLECTOR: "analytics-collector",
@@ -19,11 +18,9 @@ export interface ContentGenerationJob {
 
 export interface SeoCrawlJob {
   websiteId: string;
-  auditRunId: string;
-}
-
-export interface SeoAuditJob {
-  auditRunId: string;
+  /** Absent for scheduled audits — the processor creates the run. */
+  auditRunId?: string;
+  trigger?: "MANUAL" | "SCHEDULED" | "AUTOPILOT";
 }
 
 export interface KeywordResearchJob {
@@ -64,7 +61,6 @@ function getQueue<T extends object>(name: QueueName): Queue<T> {
 export const getContentGenerationQueue = () =>
   getQueue<ContentGenerationJob>(QUEUE_NAMES.CONTENT_GENERATION);
 export const getSeoCrawlQueue = () => getQueue<SeoCrawlJob>(QUEUE_NAMES.SEO_CRAWL);
-export const getSeoAuditQueue = () => getQueue<SeoAuditJob>(QUEUE_NAMES.SEO_AUDIT);
 export const getKeywordResearchQueue = () =>
   getQueue<KeywordResearchJob>(QUEUE_NAMES.KEYWORD_RESEARCH);
 export const getPublishSchedulerQueue = () =>

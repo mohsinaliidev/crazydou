@@ -4,7 +4,6 @@ import { redisConnection } from "@/lib/queue/connection";
 import { QUEUE_NAMES } from "@/lib/queue/queues";
 import { processContentGeneration } from "./processors/content-generation";
 import { processSeoCrawl } from "./processors/seo-crawl";
-import { processSeoAudit } from "./processors/seo-audit";
 import { processKeywordResearch } from "./processors/keyword-research";
 import { processPublishScheduler } from "./processors/publish-scheduler";
 import { processAnalyticsCollector } from "./processors/analytics-collector";
@@ -14,8 +13,8 @@ const workers = [
   new Worker(QUEUE_NAMES.CONTENT_GENERATION, processContentGeneration, {
     connection: redisConnection,
   }),
-  new Worker(QUEUE_NAMES.SEO_CRAWL, processSeoCrawl, { connection: redisConnection }),
-  new Worker(QUEUE_NAMES.SEO_AUDIT, processSeoAudit, { connection: redisConnection }),
+  // A crawl is mostly waiting on the network, so two audits can run side by side.
+  new Worker(QUEUE_NAMES.SEO_CRAWL, processSeoCrawl, { connection: redisConnection, concurrency: 2 }),
   new Worker(QUEUE_NAMES.KEYWORD_RESEARCH, processKeywordResearch, {
     connection: redisConnection,
   }),
