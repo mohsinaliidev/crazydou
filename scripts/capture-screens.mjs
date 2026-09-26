@@ -44,6 +44,7 @@ try {
   await page.waitForTimeout(6000); // let the auto-generated title land
   await page.goto(`/chat/${conversation.id}`);
   await page.getByTestId("message-assistant").waitFor();
+  await page.getByTestId("message-scroll").evaluate((el) => el.scrollTo(0, 0)); // show the attached PDF and the question
   await page.waitForTimeout(800);
   await page.screenshot({ path: "public/screens/chat.png" });
   console.log("chat.png captured");
