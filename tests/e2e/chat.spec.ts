@@ -283,27 +283,44 @@ test("Stop cancels a running reply and keeps the partial text", async () => {
 });
 
 test("real-time voice mode: speak a question, hear an answer, hands-free", async () => {
-  await page.getByTestId("new-chat").click();
-  await page.getByTestId("voice-mode").click();
+  await page.goto("/chat");
+  await expect(page.getByRole("heading", { name: "Ready when you are." })).toBeVisible();
 
+  // Record every state the overlay passes through from inside the page, so a slow
+  // screenshot or a fast transition can't make the test miss one.
+  await page.evaluate(() => {
+    const w = window as unknown as { __voiceStates: string[] };
+    w.__voiceStates = [];
+    new MutationObserver(() => {
+      const el = document.querySelector("[data-testid=voice-overlay]");
+      const state = el?.getAttribute("data-state");
+      if (state && w.__voiceStates[w.__voiceStates.length - 1] !== state) w.__voiceStates.push(state);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state"] });
+  });
+
+  await page.getByTestId("voice-mode").click();
   const overlay = page.getByTestId("voice-overlay");
   await expect(overlay).toBeVisible();
-  await shot(page, "voice-starting");
 
-  // The fake microphone "speaks" the recorded question; each stage of the pipeline has to happen.
-  const seen = new Set<string>();
-  const watcher = (async () => {
-    for (let i = 0; i < 1200; i++) {
-      const state = await overlay.getAttribute("data-state").catch(() => null);
-      if (state) seen.add(state);
-      if (seen.has("speaking") && state === "listening") return;
-      await page.waitForTimeout(250);
-    }
-  })();
-  await watcher;
+  // The fake microphone "speaks" the recorded question; wait for the whole turn to complete and hand control back.
+  await expect
+    .poll(
+      async () => {
+        const states = await page.evaluate(() => (window as unknown as { __voiceStates: string[] }).__voiceStates);
+        const speakingAt = states.indexOf("speaking");
+        return speakingAt !== -1 && states.slice(speakingAt).includes("listening");
+      },
+      { timeout: 240_000, intervals: [500] }
+    )
+    .toBe(true);
 
-  for (const stage of ["listening", "hearing", "transcribing", "thinking", "speaking"]) {
-    expect(seen, `voice pipeline never reached "${stage}" (saw: ${[...seen].join(", ")})`).toContain(stage);
+  const states = await page.evaluate(() => (window as unknown as { __voiceStates: string[] }).__voiceStates);
+  const order = ["listening", "hearing", "transcribing", "thinking", "speaking", "listening"];
+  let cursor = -1;
+  for (const stage of order) {
+    const next = states.indexOf(stage, cursor + 1);
+    expect(next, `voice pipeline skipped "${stage}" (saw: ${states.join(" → ")})`).toBeGreaterThan(cursor);
+    cursor = next;
   }
   await expect(page.getByTestId("voice-user-text")).toContainText(/france/i);
   await shot(page, "voice-after-turn");

@@ -10,9 +10,14 @@ test("homepage is dark, honest, and every image and link on it works", async ({ 
   }
 
   // Product screenshots are real files, not broken images.
-  await page.waitForLoadState("networkidle");
-  const broken = await page.$$eval("img", (imgs) => imgs.filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.src));
-  expect(broken).toEqual([]);
+  // (Below-the-fold images are lazy-loaded, so fetch each one rather than inspecting the DOM.)
+  const sources = await page.$$eval("img", (imgs) => imgs.map((i) => i.currentSrc || i.src));
+  expect(sources.length).toBeGreaterThanOrEqual(4);
+  for (const src of sources) {
+    const res = await page.request.get(src);
+    expect(res.status(), src).toBe(200);
+    expect(res.headers()["content-type"], src).toContain("image/");
+  }
 
   // No link on the page leads to a 404.
   const hrefs = await page.$$eval("a[href^='/']", (as) => [...new Set(as.map((a) => (a as HTMLAnchorElement).getAttribute("href")!))]);

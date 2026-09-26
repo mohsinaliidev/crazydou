@@ -107,6 +107,13 @@ services:
     cpus: 5.0
     pids_limit: 512
     logging: *default-logging
+    environment:
+      # One fixed context window for every model and request: Ollama fully
+      # reloads a model whenever a request asks for a different num_ctx, which
+      # made chat, title generation and mode switches thrash each other.
+      OLLAMA_CONTEXT_LENGTH: "6144"
+      OLLAMA_KEEP_ALIVE: "30m"
+      OLLAMA_MAX_LOADED_MODELS: "3" # chat + vision + embeddings stay resident together
     volumes:
       - ollama-data:/root/.ollama
     ports:

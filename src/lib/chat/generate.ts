@@ -4,11 +4,17 @@ import type { ChatMessageInput } from "@/lib/ai/types";
 import { getPrivateObjectBuffer } from "@/lib/storage/minio";
 import type { ChatMode, ChatStreamEvent } from "./events";
 
-/** The real speed/depth trade-off on a CPU-hosted model — the analogue of ChatGPT's "Medium". */
+/**
+ * The real speed/depth trade-off on a CPU-hosted model — the analogue of
+ * ChatGPT's "Medium". Deliberately no num_ctx here: Ollama reloads the whole
+ * model whenever num_ctx differs between requests, so context size is fixed
+ * server-wide (OLLAMA_CONTEXT_LENGTH in docker-compose) and only settings that
+ * are free to change per request are varied.
+ */
 const MODE_OPTIONS: Record<ChatMode, Record<string, number>> = {
-  fast: { num_predict: 400, num_ctx: 4096, temperature: 0.6 },
-  balanced: { num_predict: 1200, num_ctx: 6144, temperature: 0.7 },
-  thorough: { num_predict: 3000, num_ctx: 8192, temperature: 0.7 },
+  fast: { num_predict: 400, temperature: 0.6 },
+  balanced: { num_predict: 1200, temperature: 0.7 },
+  thorough: { num_predict: 3000, temperature: 0.7 },
 };
 
 // Prompt-processing on CPU is the slow part, so document text is budgeted:
