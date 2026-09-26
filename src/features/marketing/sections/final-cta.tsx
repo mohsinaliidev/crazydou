@@ -1,32 +1,31 @@
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CrazydouPrompt } from "@/features/marketing/components/crazydou-prompt";
 
 export function FinalCta() {
   return (
-    <section className="relative overflow-hidden bg-background py-20 sm:py-28">
+    <section className="relative overflow-hidden border-t border-border bg-background py-20 sm:py-28">
       <div
         className="pointer-events-none absolute inset-0"
-        style={{
-            backgroundImage:
-            "radial-gradient(50% 60% at 50% 100%, rgba(124,58,237,0.12), transparent 70%)",
-        }}
+        style={{ backgroundImage: "radial-gradient(50% 60% at 50% 100%, oklch(0.68 0.22 302 / 0.18), transparent 70%)" }}
         aria-hidden="true"
       />
       <div className="relative mx-auto max-w-3xl px-4 text-center sm:px-6">
-        <h2 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-          Tell Crazydou what you want done.
-        </h2>
-        <CrazydouPrompt className="mt-8" />
-        <div className="mt-6">
+        <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Bring your own server. Keep your data.</h2>
+        <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">
+          Create an account and start with the chat, then point SEO Studio at your first site.
+        </p>
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <Button
-            variant="ghost"
-            className="gap-1.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+            size="lg"
+            className="gap-1.5 bg-gradient-to-r from-accent-purple to-accent-blue px-5 text-white hover:opacity-95"
             nativeButton={false}
-            render={<Link href="/seo" />}
+            render={<Link href="/register" />}
           >
-            <Search className="size-4" /> Explore SEO Studio
+            Get started <ArrowRight className="size-4" />
+          </Button>
+          <Button size="lg" variant="outline" nativeButton={false} render={<Link href="/login" />}>
+            Sign in
           </Button>
         </div>
       </div>

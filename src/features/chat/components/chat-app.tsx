@@ -67,6 +67,7 @@ export function ChatApp({
 
   const activeIdRef = useRef(activeId);
   const abortRef = useRef<AbortController | null>(null);
+  const activeStreams = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const dragDepth = useRef(0);
@@ -186,6 +187,17 @@ export function ChatApp({
   };
 
   // ---- streaming ---------------------------------------------------------
+  // A counter, not a boolean: an aborted stream finishing late (voice barge-in)
+  // must not switch "busy" off while the interrupting turn is already running.
+  const beginStream = useCallback(() => {
+    activeStreams.current++;
+    setStreaming(true);
+  }, []);
+  const endStream = useCallback(() => {
+    activeStreams.current = Math.max(0, activeStreams.current - 1);
+    if (activeStreams.current === 0) setStreaming(false);
+  }, []);
+
   const ensureConversation = useCallback(async (): Promise<string> => {
     if (activeIdRef.current) return activeIdRef.current;
     const created = await chatApi.createConversation();
@@ -205,7 +217,6 @@ export function ChatApp({
       const controller = new AbortController();
       abortRef.current = controller;
       extra?.signal?.addEventListener("abort", () => controller.abort(), { once: true });
-      setStreaming(true);
       stickRef.current = true;
 
       let received = false;
@@ -248,12 +259,12 @@ export function ChatApp({
           fail();
         }
       } finally {
-        setStreaming(false);
+        endStream();
         if (abortRef.current === controller) abortRef.current = null;
         queryClient.invalidateQueries({ queryKey: chatKeys.conversations });
       }
     },
-    [queryClient]
+    [queryClient, endStream]
   );
 
   const submit = useCallback(
@@ -264,7 +275,17 @@ export function ChatApp({
       signal?: AbortSignal;
       onDelta?: (text: string) => void;
     }) => {
-      const conversationId = await ensureConversation();
+      // Busy from the instant Send is pressed — creating the conversation is a
+      // network round trip, and the composer must already show Stop (and not
+      // accept a second Send) during it.
+      beginStream();
+      let conversationId: string;
+      try {
+        conversationId = await ensureConversation();
+      } catch (error) {
+        endStream();
+        throw error;
+      }
       const userTempId = localId();
       const assistantTempId = localId();
       setMessages((prev) => [
@@ -289,7 +310,7 @@ export function ChatApp({
         { signal: params.signal, onDelta: params.onDelta, userTempId, assistantTempId }
       );
     },
-    [ensureConversation, runStream]
+    [ensureConversation, runStream, beginStream, endStream]
   );
 
   const handleSend = useCallback(async () => {
@@ -306,6 +327,7 @@ export function ChatApp({
   const regenerate = useCallback(async () => {
     const conversationId = activeIdRef.current;
     if (!conversationId || streaming) return;
+    beginStream();
     const assistantTempId = localId();
     setMessages((prev) => {
       const trimmed = prev[prev.length - 1]?.role === "ASSISTANT" ? prev.slice(0, -1) : prev;
@@ -314,13 +336,19 @@ export function ChatApp({
     await runStream((handlers, signal) => chatApi.regenerate(conversationId, { mode: modeRef.current }, handlers, signal), {
       assistantTempId,
     });
-  }, [streaming, runStream]);
+  }, [streaming, runStream, beginStream]);
 
   const editAndResend = useCallback(
     async (messageId: string, text: string) => {
       const conversationId = activeIdRef.current;
       if (!conversationId || streaming) return;
-      await chatApi.editMessage(conversationId, messageId, text);
+      beginStream();
+      try {
+        await chatApi.editMessage(conversationId, messageId, text);
+      } catch (error) {
+        endStream();
+        throw error;
+      }
       const assistantTempId = localId();
       setMessages((prev) => {
         const index = prev.findIndex((m) => m.id === messageId);
@@ -335,7 +363,7 @@ export function ChatApp({
         assistantTempId,
       });
     },
-    [streaming, runStream]
+    [streaming, runStream, beginStream, endStream]
   );
 
   // ---- uploads -----------------------------------------------------------
