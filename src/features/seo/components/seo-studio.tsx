@@ -283,8 +283,8 @@ function AuditsTab({ websiteId }: { websiteId: string }) {
                       />
                     </TableCell>
                     <TableCell className="text-muted-foreground">{issue.category}</TableCell>
-                    <TableCell className="max-w-xs">{issue.message}</TableCell>
-                    <TableCell className="max-w-xs text-muted-foreground">
+                    <TableCell className="max-w-xs break-words whitespace-normal">{issue.message}</TableCell>
+                    <TableCell className="max-w-xs break-words whitespace-normal text-muted-foreground">
                       {issue.fixSuggestion}
                     </TableCell>
                   </TableRow>

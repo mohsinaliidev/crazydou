@@ -17,7 +17,7 @@ const FEATURES = [
     ],
     cta: "Open Chat",
     href: "/chat",
-    shot: { src: "/screens/chat-voice.png", alt: "The Library of files shared across chats" },
+    shot: { src: "/screens/chat-voice.png", alt: "Voice mode: a live spoken conversation with the assistant" },
   },
   {
     id: "seo",
